@@ -31,3 +31,9 @@ python -m uvicorn app:app --host 0.0.0.0 --port 8000 --app-dir backend
 ```
 
 Le token se règle dans Azure (Configuration > Paramètres d'application), variable `GITHUB_TOKEN`.
+
+## Render (offre gratuite)
+
+Le fichier `render.yaml` décrit le service. Sur render.com : New > Blueprint, choisir ce dépôt,
+puis saisir `GITHUB_TOKEN` quand Render le demande. Le service s'endort après 15 min sans visite
+et met environ une minute à se réveiller.

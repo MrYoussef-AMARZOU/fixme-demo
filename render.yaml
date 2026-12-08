@@ -1,0 +1,12 @@
+# Render Blueprint : service web gratuit construit depuis le Dockerfile.
+services:
+  - type: web
+    name: fixme-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: GITHUB_TOKEN
+        sync: false
