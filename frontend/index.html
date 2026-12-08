@@ -493,7 +493,11 @@
     } catch (_) {}
     renderLlm(false);
     llmProvider.addEventListener('change', () => { renderLlm(true); saveLlm(); });
-    llmModel.addEventListener('change', saveLlm);
+    llmModel.addEventListener('change', () => {
+      // Un lien collé ici n'est pas un nom de modèle : on remet le modèle par défaut.
+      if (/:\/\/|\s/.test(llmModel.value)) llmModel.value = (LLM_DEFAULTS[llmProvider.value] || {}).model || '';
+      saveLlm();
+    });
     llmKey.addEventListener('change', saveLlm);
 
     function quickSend(text) {
