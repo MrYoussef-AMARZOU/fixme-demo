@@ -606,7 +606,7 @@ async def llm_test(choice: LLMChoice, request: Request):
     provider = candidates[0]
     started = time.perf_counter()
     try:
-        ai_client = make_client(provider, timeout=25.0)
+        ai_client = make_client(provider, timeout=60.0)
         res = await ai_client.chat.completions.create(
             model=provider["model"],
             messages=[{"role": "user", "content": "Réponds seulement : OK"}],
