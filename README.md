@@ -42,5 +42,5 @@ et met environ une minute à se réveiller.
 
 Bouton Réglages en haut à droite : choisir Groq, Gemini, OpenRouter, GitHub Models ou OpenAI, coller sa clé.
 La clé reste dans le navigateur (localStorage) et n'est utilisée que pour appeler ce fournisseur.
-Côté serveur, on peut aussi définir `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` ou `OPENAI_API_KEY`
+Côté serveur, on peut aussi définir `GROQ_API_KEY`, `GEMINI_API_KEY`, `META_API_KEY`, `OPENROUTER_API_KEY` ou `OPENAI_API_KEY`
 (sur Render : Environment) ; ils s'ajoutent à la chaîne de secours après `GITHUB_TOKEN`.

@@ -76,6 +76,13 @@ LLM_PRESETS = {
         "key_url": "https://openrouter.ai/keys",
         "env": "OPENROUTER_API_KEY",
     },
+    "meta": {
+        "label": "Meta Muse",
+        "base_url": "https://api.meta.ai/v1",
+        "model": "muse-spark-1.3",
+        "key_url": "https://dev.meta.ai/",
+        "env": "META_API_KEY",
+    },
     "github": {
         "label": "GitHub Models",
         "base_url": "https://models.github.ai/inference",
