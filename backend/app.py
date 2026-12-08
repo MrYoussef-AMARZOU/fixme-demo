@@ -37,7 +37,9 @@ app.add_middleware(
 
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 # Les modèles qui raisonnent avant de répondre (Kilo, Z.ai…) peuvent dépasser 30 s.
-http_client = httpx.AsyncClient(verify=False, timeout=httpx.Timeout(90.0, connect=10.0))
+# Certificats HTTPS vérifiés : la clé d'API ne part que vers le vrai fournisseur.
+# Derrière un proxy d'entreprise, définir SSL_CERT_FILE vers son certificat (httpx le lit).
+http_client = httpx.AsyncClient(verify=True, timeout=httpx.Timeout(90.0, connect=10.0))
 
 PROVIDER_CHAIN = [
     {
@@ -612,6 +614,10 @@ async def llm_test(choice: LLMChoice, request: Request):
             messages=[{"role": "user", "content": "Réponds seulement : OK"}],
             max_tokens=200,
         )
+        if isinstance(res, str):
+            # GitHub Models renvoie parfois du texte brut au lieu d'une réponse de modèle.
+            return {"ok": False, "label": provider["label"],
+                    "error": f"Réponse inattendue du fournisseur : {res[:80]!r}"}
         reply = (res.choices[0].message.content or "").strip() if res.choices else ""
         ms = round((time.perf_counter() - started) * 1000)
         if not reply:
