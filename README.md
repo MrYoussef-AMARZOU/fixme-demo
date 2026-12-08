@@ -21,3 +21,13 @@ docker run -p 8000:8000 -e GITHUB_TOKEN=... fixme
 ```
 
 L'hébergeur peut imposer son port via la variable `PORT`.
+
+## Azure App Service (offre gratuite F1)
+
+Déploiement du code Python, sans Docker. Commande de démarrage :
+
+```bash
+python -m uvicorn app:app --host 0.0.0.0 --port 8000 --app-dir backend
+```
+
+Le token se règle dans Azure (Configuration > Paramètres d'application), variable `GITHUB_TOKEN`.

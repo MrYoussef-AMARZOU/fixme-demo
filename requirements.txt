@@ -1,0 +1,2 @@
+# Azure App Service installe les dépendances depuis la racine.
+-r backend/requirements.txt
