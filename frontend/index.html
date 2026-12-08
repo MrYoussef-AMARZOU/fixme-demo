@@ -85,17 +85,22 @@
     .config {
       background: var(--ink);
       color: var(--paper);
-      padding: 10px 32px;
-      display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+      padding: 14px 32px 16px;
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 12px 20px;
       font-size: 14px;
     }
     .config[hidden] { display: none; }
-    .config input {
-      width: 300px; max-width: 60vw;
+    .config .field { display: flex; flex-direction: column; gap: 6px; }
+    .config input, .config select {
+      width: 220px; max-width: 100%;
       background: var(--paper); color: var(--ink);
-      border: 0; padding: 6px 10px;
+      border: 0; border-radius: 0; padding: 7px 10px;
       font: 14px var(--text);
     }
+    .config #apiUrl { width: 260px; }
+    .config #llmKey { width: 280px; }
+    .config-note { flex-basis: 100%; text-align: right; color: var(--rule); margin: 0; }
+    .config-note a { color: var(--sort); text-underline-offset: 3px; }
 
     /* Mise en page */
     main {
@@ -298,6 +303,9 @@
       .case-head { gap: 10px; padding: 8px 12px; }
       .case-head .case-label, .case-head .case-issue { display: none; }
       .case-head .slip-no { font-size: 22px; }
+      .config { padding: 14px 16px; justify-content: stretch; }
+      .config .field, .config input, .config select, .config #apiUrl, .config #llmKey { width: 100%; }
+      .config-note { text-align: left; }
     }
     @media (prefers-reduced-motion: reduce) {
       .stamp.land, .case-head.land { animation: none; }
@@ -317,7 +325,7 @@
         <input id="techModeToggle" type="checkbox" checked />
         <span>Étapes visibles</span>
       </label>
-      <button class="icon-btn" type="button" onclick="toggleConfig(this)" aria-expanded="false" aria-controls="configBar" title="Adresse du backend" aria-label="Adresse du backend">
+      <button class="icon-btn" type="button" onclick="toggleConfig(this)" aria-expanded="false" aria-controls="configBar" title="Réglages : modèle et clé d’API" aria-label="Réglages : modèle et clé d’API">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">
           <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/>
           <rect x="14" y="4" width="4" height="4"/><rect x="8" y="10" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/>
@@ -327,8 +335,30 @@
   </header>
 
   <div id="configBar" class="config" hidden>
-    <label for="apiUrl" class="label">Adresse du backend</label>
-    <input id="apiUrl" type="text" value="http://127.0.0.1:8000" spellcheck="false" />
+    <div class="field">
+      <label for="llmProvider" class="label">Fournisseur</label>
+      <select id="llmProvider">
+        <option value="">Celui du serveur</option>
+        <option value="groq">Groq (gratuit)</option>
+        <option value="gemini">Google Gemini (gratuit)</option>
+        <option value="openrouter">OpenRouter (modèles gratuits)</option>
+        <option value="github">GitHub Models</option>
+        <option value="openai">OpenAI</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="llmModel" class="label">Modèle</label>
+      <input id="llmModel" type="text" spellcheck="false" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="llmKey" class="label">Clé d’API</label>
+      <input id="llmKey" type="password" spellcheck="false" autocomplete="off" placeholder="Collez votre clé" />
+    </div>
+    <div class="field">
+      <label for="apiUrl" class="label">Adresse du backend</label>
+      <input id="apiUrl" type="text" value="http://127.0.0.1:8000" spellcheck="false" />
+    </div>
+    <p class="config-note" id="llmNote">La clé reste dans ce navigateur ; le serveur FixMe s’en sert seulement pour appeler le fournisseur choisi.</p>
   </div>
 
   <main>
@@ -413,8 +443,58 @@
       const bar = document.getElementById('configBar');
       bar.hidden = !bar.hidden;
       btn.setAttribute('aria-expanded', String(!bar.hidden));
-      if (!bar.hidden) apiUrlInput.focus();
+      if (!bar.hidden) llmProvider.focus();
     }
+
+    // Fournisseur LLM choisi par le visiteur : gardé dans ce navigateur (localStorage).
+    const llmProvider = document.getElementById('llmProvider');
+    const llmModel = document.getElementById('llmModel');
+    const llmKey = document.getElementById('llmKey');
+    const llmNote = document.getElementById('llmNote');
+    const LLM_DEFAULTS = {
+      groq: { model: 'openai/gpt-oss-120b', keyUrl: 'https://console.groq.com/keys' },
+      gemini: { model: 'gemini-2.5-flash', keyUrl: 'https://aistudio.google.com/app/apikey' },
+      openrouter: { model: 'openrouter/free', keyUrl: 'https://openrouter.ai/keys' },
+      github: { model: 'openai/gpt-4o-mini', keyUrl: 'https://github.com/settings/personal-access-tokens' },
+      openai: { model: 'gpt-4o-mini', keyUrl: 'https://platform.openai.com/api-keys' }
+    };
+    const NOTE_BASE = 'La clé reste dans ce navigateur ; le serveur FixMe s’en sert seulement pour appeler le fournisseur choisi.';
+
+    function renderLlm(fromSelect) {
+      const p = llmProvider.value;
+      const preset = LLM_DEFAULTS[p];
+      llmModel.disabled = llmKey.disabled = !preset;
+      if (fromSelect) llmModel.value = preset ? preset.model : '';
+      llmModel.placeholder = preset ? preset.model : '';
+      llmNote.textContent = NOTE_BASE + ' ';
+      if (preset) {
+        const a = document.createElement('a');
+        a.href = preset.keyUrl; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = 'Obtenir une clé ' + llmProvider.selectedOptions[0].textContent.replace(/\s*\(.*\)/, '');
+        llmNote.appendChild(a);
+      }
+    }
+    function saveLlm() {
+      localStorage.setItem('fixme.llm', JSON.stringify({
+        provider: llmProvider.value, model: llmModel.value.trim(), api_key: llmKey.value.trim()
+      }));
+    }
+    function currentLlm() {
+      if (!llmProvider.value || !llmKey.value.trim()) return null;
+      return { provider: llmProvider.value, model: llmModel.value.trim(), api_key: llmKey.value.trim() };
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem('fixme.llm') || 'null');
+      if (saved && LLM_DEFAULTS[saved.provider]) {
+        llmProvider.value = saved.provider;
+        llmModel.value = saved.model || '';
+        llmKey.value = saved.api_key || '';
+      }
+    } catch (_) {}
+    renderLlm(false);
+    llmProvider.addEventListener('change', () => { renderLlm(true); saveLlm(); });
+    llmModel.addEventListener('change', saveLlm);
+    llmKey.addEventListener('change', saveLlm);
 
     function quickSend(text) {
       userInput.value = text;
@@ -615,7 +695,7 @@
         const res = await fetch(`${base}/chat/stream`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message })
+          body: JSON.stringify({ message, llm: currentLlm() })
         });
 
         if (!res.ok) {

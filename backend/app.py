@@ -10,7 +10,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
 
 # Chargement automatique de backend/.env
@@ -51,6 +51,65 @@ PROVIDER_CHAIN = [
         "label": "GPT-4o mini (Azure-GH)",
     },
 ]
+
+# Fournisseurs compatibles OpenAI qu'un visiteur peut brancher avec sa propre clé.
+# L'adresse vient toujours de cette liste : le serveur n'appelle jamais une URL fournie par le client.
+LLM_PRESETS = {
+    "groq": {
+        "label": "Groq",
+        "base_url": "https://api.groq.com/openai/v1",
+        "model": "openai/gpt-oss-120b",
+        "key_url": "https://console.groq.com/keys",
+        "env": "GROQ_API_KEY",
+    },
+    "gemini": {
+        "label": "Google Gemini",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-2.5-flash",
+        "key_url": "https://aistudio.google.com/app/apikey",
+        "env": "GEMINI_API_KEY",
+    },
+    "openrouter": {
+        "label": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "openrouter/free",
+        "key_url": "https://openrouter.ai/keys",
+        "env": "OPENROUTER_API_KEY",
+    },
+    "github": {
+        "label": "GitHub Models",
+        "base_url": "https://models.github.ai/inference",
+        "model": "openai/gpt-4o-mini",
+        "key_url": "https://github.com/settings/personal-access-tokens",
+        "env": "",
+    },
+    "openai": {
+        "label": "OpenAI",
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-4o-mini",
+        "key_url": "https://platform.openai.com/api-keys",
+        "env": "OPENAI_API_KEY",
+    },
+}
+
+
+def server_providers() -> list[dict]:
+    """Chaîne côté serveur : GitHub Models (GITHUB_TOKEN) puis chaque clé de fournisseur définie dans l'environnement."""
+    chain = []
+    if GITHUB_TOKEN:
+        chain += [dict(p, api_key=GITHUB_TOKEN) for p in PROVIDER_CHAIN]
+    for preset in LLM_PRESETS.values():
+        key = os.getenv(preset["env"], "").strip() if preset["env"] else ""
+        if key:
+            chain.append(
+                {
+                    "base_url": preset["base_url"],
+                    "model": preset["model"],
+                    "label": f"{preset['model']} ({preset['label']})",
+                    "api_key": key,
+                }
+            )
+    return chain
 
 MOCK_REPAIR_REQUESTS = {
     "FX-101": {
@@ -241,9 +300,34 @@ SEMANTIC_CACHE: list[dict] = []
 RATE_LIMIT_STORE: dict[str, list[float]] = {}
 
 
+class LLMChoice(BaseModel):
+    provider: str
+    api_key: str = Field(default="", max_length=400)
+    model: str = Field(default="", max_length=120)
+
+
 class ChatRequest(BaseModel):
     message: str
     session_id: str = "team-demo"
+    llm: LLMChoice | None = None
+
+
+def request_provider(choice: LLMChoice | None) -> dict | None:
+    """Fournisseur apporté par le visiteur (sa clé), essayé avant la chaîne du serveur."""
+    if not choice or not choice.api_key.strip():
+        return None
+    preset = LLM_PRESETS.get(choice.provider)
+    if not preset:
+        return None
+    model = choice.model.strip() or preset["model"]
+    if not re.fullmatch(r"[\w.:/@-]{1,120}", model):
+        model = preset["model"]
+    return {
+        "base_url": preset["base_url"],
+        "model": model,
+        "label": f"{model} ({preset['label']}, votre clé)",
+        "api_key": choice.api_key.strip(),
+    }
 
 
 def redact_pii_and_imei(text: str) -> tuple[str, bool]:
@@ -352,8 +436,10 @@ Règles métier :
 
 
 async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
-    if not GITHUB_TOKEN:
-        yield f"data: {json.dumps({'token': '⚠️ Token GitHub manquant dans `backend/.env`.'})}\n\n"
+    own = request_provider(payload.llm)
+    providers = ([own] if own else []) + server_providers()
+    if not providers:
+        yield f"data: {json.dumps({'token': '⚠️ Aucun modèle configuré. Ouvrez les réglages (bouton en haut à droite) et ajoutez une clé d’API : Groq et Gemini sont gratuits.'})}\n\n"
         yield "data: [DONE]\n\n"
         return
 
@@ -387,13 +473,15 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
     system_prompt = build_system_prompt(safe_msg)
     full_answer = ""
     last_error = ""
+    own_error = ""
 
-    for provider in PROVIDER_CHAIN:
+    for provider in providers:
         try:
             ai_client = AsyncOpenAI(
                 base_url=provider["base_url"],
-                api_key=GITHUB_TOKEN,
+                api_key=provider["api_key"],
                 http_client=http_client,
+                max_retries=0,
             )
             yield f"data: {json.dumps({'meta': '🤖 ' + provider['label']})}\n\n"
             stream = await ai_client.chat.completions.create(
@@ -413,17 +501,25 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
                     yield f"data: {json.dumps({'token': delta})}\n\n"
             if not full_answer:
                 last_error = f"{provider['label']} : réponse vide"
+                if provider is own:
+                    own_error = last_error
                 continue
             last_error = ""
             break
         except Exception as e:
             cause = getattr(e, "__cause__", None)
-            last_error = f"{type(e).__name__}: {str(e)}" + (
-                f" ({cause})" if cause else ""
-            )
+            detail = f"{type(e).__name__}: {str(e)}" + (f" ({cause})" if cause else "")
+            # Une clé ne doit jamais revenir dans le message affiché.
+            detail = detail.replace(provider["api_key"], "***")[:300]
+            last_error = f"{provider['label']} → {detail}"
+            if provider is own:
+                own_error = last_error
 
+    if last_error and own_error:
+        # La clé du visiteur a échoué : c'est l'erreur qui l'intéresse, pas celle du dernier secours.
+        last_error = own_error
     if last_error:
-        yield f"data: {json.dumps({'token': f'⚠️ Échec de connexion à GitHub Models : `{last_error}`'})}\n\n"
+        yield f"data: {json.dumps({'token': f'⚠️ Aucun modèle n’a répondu. Dernière erreur : `{last_error}`'})}\n\n"
     elif full_answer and not has_dynamic_id and len(SEMANTIC_CACHE) < 100:
         SEMANTIC_CACHE.append(
             {"query": safe_msg.lower().strip(), "response": full_answer}
@@ -436,8 +532,12 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
 async def health():
     return {
         "status": "ok",
-        "token_configured": bool(GITHUB_TOKEN),
-        "models": [p["model"] for p in PROVIDER_CHAIN],
+        "token_configured": bool(server_providers()),
+        "models": [p["model"] for p in server_providers()],
+        "presets": {
+            k: {"label": v["label"], "model": v["model"], "key_url": v["key_url"]}
+            for k, v in LLM_PRESETS.items()
+        },
     }
 
 

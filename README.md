@@ -37,3 +37,10 @@ Le token se règle dans Azure (Configuration > Paramètres d'application), varia
 Le fichier `render.yaml` décrit le service. Sur render.com : New > Blueprint, choisir ce dépôt,
 puis saisir `GITHUB_TOKEN` quand Render le demande. Le service s'endort après 15 min sans visite
 et met environ une minute à se réveiller.
+
+## Brancher un autre modèle (clé d'API)
+
+Bouton Réglages en haut à droite : choisir Groq, Gemini, OpenRouter, GitHub Models ou OpenAI, coller sa clé.
+La clé reste dans le navigateur (localStorage) et n'est utilisée que pour appeler ce fournisseur.
+Côté serveur, on peut aussi définir `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` ou `OPENAI_API_KEY`
+(sur Render : Environment) ; ils s'ajoutent à la chaîne de secours après `GITHUB_TOKEN`.
