@@ -3,6 +3,9 @@ import re
 import json
 import time
 import unicodedata
+import socket
+import ipaddress
+from urllib.parse import urlparse
 from pathlib import Path
 from difflib import SequenceMatcher
 from typing import AsyncGenerator
@@ -12,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
+from openai._types import Omit
 
 # Chargement automatique de backend/.env
 env_path = Path(__file__).parent / ".env"
@@ -32,7 +36,8 @@ app.add_middleware(
 )
 
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
-http_client = httpx.AsyncClient(verify=False, timeout=30.0)
+# Les modèles qui raisonnent avant de répondre (Kilo, Z.ai…) peuvent dépasser 30 s.
+http_client = httpx.AsyncClient(verify=False, timeout=httpx.Timeout(90.0, connect=10.0))
 
 PROVIDER_CHAIN = [
     {
@@ -53,51 +58,67 @@ PROVIDER_CHAIN = [
 ]
 
 # Fournisseurs compatibles OpenAI qu'un visiteur peut brancher avec sa propre clé.
-# L'adresse vient toujours de cette liste : le serveur n'appelle jamais une URL fournie par le client.
+# Pour ces fournisseurs, l'adresse vient de cette liste. L'option « custom » accepte
+# une adresse du visiteur, mais seulement en https vers une adresse publique (voir safe_custom_url).
+def _p(label, base_url, model, key_url, env="", free=True, no_key=False):
+    return {"label": label, "base_url": base_url, "model": model, "key_url": key_url,
+            "env": env, "free": free, "no_key": no_key}
+
+
 LLM_PRESETS = {
-    "groq": {
-        "label": "Groq",
-        "base_url": "https://api.groq.com/openai/v1",
-        "model": "openai/gpt-oss-120b",
-        "key_url": "https://console.groq.com/keys",
-        "env": "GROQ_API_KEY",
-    },
-    "gemini": {
-        "label": "Google Gemini",
-        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
-        "model": "gemini-2.5-flash",
-        "key_url": "https://aistudio.google.com/app/apikey",
-        "env": "GEMINI_API_KEY",
-    },
-    "openrouter": {
-        "label": "OpenRouter",
-        "base_url": "https://openrouter.ai/api/v1",
-        "model": "openrouter/free",
-        "key_url": "https://openrouter.ai/keys",
-        "env": "OPENROUTER_API_KEY",
-    },
-    "meta": {
-        "label": "Meta Muse",
-        "base_url": "https://api.meta.ai/v1",
-        "model": "muse-spark-1.3",
-        "key_url": "https://dev.meta.ai/",
-        "env": "META_API_KEY",
-    },
-    "github": {
-        "label": "GitHub Models",
-        "base_url": "https://models.github.ai/inference",
-        "model": "openai/gpt-4o-mini",
-        "key_url": "https://github.com/settings/personal-access-tokens",
-        "env": "",
-    },
-    "openai": {
-        "label": "OpenAI",
-        "base_url": "https://api.openai.com/v1",
-        "model": "gpt-4o-mini",
-        "key_url": "https://platform.openai.com/api-keys",
-        "env": "OPENAI_API_KEY",
-    },
+    "groq": _p("Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b",
+               "https://console.groq.com/keys", "GROQ_API_KEY"),
+    "gemini": _p("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/",
+                 "gemini-2.5-flash", "https://aistudio.google.com/app/apikey", "GEMINI_API_KEY"),
+    "openrouter": _p("OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free",
+                     "https://openrouter.ai/keys", "OPENROUTER_API_KEY"),
+    "opencode": _p("OpenCode Zen", "https://opencode.ai/zen/v1", "big-pickle",
+                   "https://opencode.ai/auth", "OPENCODE_API_KEY"),
+    "zai": _p("Z.ai (GLM)", "https://api.z.ai/api/paas/v4", "glm-4.5-flash",
+              "https://z.ai/manage-apikey/apikey-list", "ZAI_API_KEY"),
+    "zhipu": _p("Zhipu BigModel (Chine)", "https://open.bigmodel.cn/api/paas/v4", "glm-4.7-flash",
+                "https://open.bigmodel.cn/usercenter/apikeys", "ZHIPU_API_KEY"),
+    "nvidia": _p("NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b",
+                 "https://build.nvidia.com/explore/discover", "NVIDIA_API_KEY"),
+    "cohere": _p("Cohere", "https://api.cohere.ai/compatibility/v1", "command-a-03-2025",
+                 "https://dashboard.cohere.com/api-keys", "COHERE_API_KEY"),
+    "modelscope": _p("ModelScope", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.5-27B",
+                     "https://modelscope.cn/my/myaccesstoken", "MODELSCOPE_API_KEY"),
+    "kilo": _p("Kilo Code", "https://api.kilo.ai/api/gateway",
+               "nvidia/nemotron-3-ultra-550b-a55b:free", "https://app.kilo.ai/profile", no_key=True),
+    "llm7": _p("LLM7.io", "https://api.llm7.io/v1", "gpt-oss:20b",
+               "https://token.llm7.io", no_key=True),
+    "ovh": _p("OVHcloud AI Endpoints", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", "gpt-oss-120b",
+              "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", no_key=True),
+    "meta": _p("Meta Muse", "https://api.meta.ai/v1", "muse-spark-1.3",
+               "https://dev.meta.ai/", "META_API_KEY", free=False),
+    "github": _p("GitHub Models", "https://models.github.ai/inference", "openai/gpt-4o-mini",
+                 "https://github.com/settings/personal-access-tokens"),
+    "openai": _p("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini",
+                 "https://platform.openai.com/api-keys", "OPENAI_API_KEY", free=False),
 }
+
+
+def make_client(provider: dict, **kwargs) -> AsyncOpenAI:
+    """Client OpenAI ; sans clé, on n'envoie pas d'en-tête Authorization (Kilo, LLM7, OVH)."""
+    headers = {"Authorization": Omit()} if provider.get("no_auth") else None
+    return AsyncOpenAI(base_url=provider["base_url"], api_key=provider["api_key"],
+                       http_client=http_client, max_retries=0, default_headers=headers, **kwargs)
+
+
+def safe_custom_url(url: str) -> str | None:
+    """Adresse personnalisée : https uniquement, et jamais une adresse privée ou locale du serveur."""
+    try:
+        parsed = urlparse(url.strip())
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            return None
+        for info in socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP):
+            ip = ipaddress.ip_address(info[4][0])
+            if not ip.is_global:
+                return None
+        return url.strip().rstrip("/")
+    except (ValueError, OSError):
+        return None
 
 
 def server_providers() -> list[dict]:
@@ -311,6 +332,7 @@ class LLMChoice(BaseModel):
     provider: str
     api_key: str = Field(default="", max_length=400)
     model: str = Field(default="", max_length=120)
+    base_url: str = Field(default="", max_length=300)
 
 
 class ChatRequest(BaseModel):
@@ -321,19 +343,30 @@ class ChatRequest(BaseModel):
 
 def request_provider(choice: LLMChoice | None) -> dict | None:
     """Fournisseur apporté par le visiteur (sa clé), essayé avant la chaîne du serveur."""
-    if not choice or not choice.api_key.strip():
+    if not choice:
         return None
+    key = choice.api_key.strip()
+    model = choice.model.strip()
+    if model and not re.fullmatch(r"[\w.:/@+-]{1,120}", model):
+        model = ""
+    if choice.provider == "custom":
+        base_url = safe_custom_url(choice.base_url)
+        if not base_url or not model:
+            return None
+        host = urlparse(base_url).hostname
+        return {"base_url": base_url, "model": model, "label": f"{model} ({host}, votre clé)",
+                "api_key": key or "none"}
     preset = LLM_PRESETS.get(choice.provider)
-    if not preset:
+    if not preset or (not key and not preset["no_key"]):
         return None
-    model = choice.model.strip() or preset["model"]
-    if not re.fullmatch(r"[\w.:/@-]{1,120}", model):
-        model = preset["model"]
+    model = model or preset["model"]
+    suffix = "votre clé" if key else "sans clé"
     return {
         "base_url": preset["base_url"],
         "model": model,
-        "label": f"{model} ({preset['label']}, votre clé)",
-        "api_key": choice.api_key.strip(),
+        "label": f"{model} ({preset['label']}, {suffix})",
+        "api_key": key or "none",
+        "no_auth": not key,
     }
 
 
@@ -484,12 +517,7 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
 
     for provider in providers:
         try:
-            ai_client = AsyncOpenAI(
-                base_url=provider["base_url"],
-                api_key=provider["api_key"],
-                http_client=http_client,
-                max_retries=0,
-            )
+            ai_client = make_client(provider)
             yield f"data: {json.dumps({'meta': '🤖 ' + provider['label']})}\n\n"
             stream = await ai_client.chat.completions.create(
                 model=provider["model"],
@@ -546,6 +574,52 @@ async def health():
             for k, v in LLM_PRESETS.items()
         },
     }
+
+
+@app.get("/llm/presets")
+async def llm_presets():
+    return {
+        k: {"label": v["label"], "model": v["model"], "key_url": v["key_url"],
+            "free": v["free"], "no_key": v["no_key"]}
+        for k, v in LLM_PRESETS.items()
+    }
+
+
+@app.post("/llm/test")
+async def llm_test(choice: LLMChoice, request: Request):
+    """Envoie un message très court au fournisseur choisi et rapporte s'il répond."""
+    if not check_rate_limit(client_ip_of(request)):
+        raise HTTPException(status_code=429, detail="Trop de requêtes. Réessayez dans une minute.")
+    if choice.provider:
+        provider = request_provider(choice)
+        if not provider:
+            if choice.provider == "custom":
+                why = "Adresse refusée (https vers une adresse publique uniquement) ou modèle manquant."
+            else:
+                why = "Clé d’API manquante pour ce fournisseur."
+            return {"ok": False, "error": why}
+        candidates = [provider]
+    else:
+        candidates = server_providers()[:1]
+        if not candidates:
+            return {"ok": False, "error": "Aucun modèle configuré sur le serveur."}
+    provider = candidates[0]
+    started = time.perf_counter()
+    try:
+        ai_client = make_client(provider, timeout=25.0)
+        res = await ai_client.chat.completions.create(
+            model=provider["model"],
+            messages=[{"role": "user", "content": "Réponds seulement : OK"}],
+            max_tokens=200,
+        )
+        reply = (res.choices[0].message.content or "").strip() if res.choices else ""
+        ms = round((time.perf_counter() - started) * 1000)
+        if not reply:
+            return {"ok": False, "label": provider["label"], "ms": ms, "error": "Réponse vide."}
+        return {"ok": True, "label": provider["label"], "ms": ms, "reply": reply[:80]}
+    except Exception as e:
+        detail = f"{type(e).__name__}: {e}".replace(provider["api_key"], "***")[:300]
+        return {"ok": False, "label": provider["label"], "error": detail}
 
 
 FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"

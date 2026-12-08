@@ -40,7 +40,10 @@ et met environ une minute à se réveiller.
 
 ## Brancher un autre modèle (clé d'API)
 
-Bouton Réglages en haut à droite : choisir Groq, Gemini, OpenRouter, GitHub Models ou OpenAI, coller sa clé.
+Bouton Réglages en haut à droite : choisir un fournisseur et coller sa clé, puis « Tester la connexion ».
+Gratuits avec clé : Groq, Gemini, OpenRouter, OpenCode Zen, Z.ai, Zhipu, NVIDIA NIM, Cohere, ModelScope, GitHub Models.
+Gratuits sans clé : Kilo Code, LLM7.io, OVHcloud. Payants : Meta Muse, OpenAI.
+« Adresse personnalisée » accepte toute API compatible OpenAI en https (les adresses privées ou locales sont refusées).
 La clé reste dans le navigateur (localStorage) et n'est utilisée que pour appeler ce fournisseur.
 Côté serveur, on peut aussi définir `GROQ_API_KEY`, `GEMINI_API_KEY`, `META_API_KEY`, `OPENROUTER_API_KEY` ou `OPENAI_API_KEY`
 (sur Render : Environment) ; ils s'ajoutent à la chaîne de secours après `GITHUB_TOKEN`.

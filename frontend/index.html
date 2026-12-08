@@ -101,6 +101,17 @@
     .config #llmKey { width: 280px; }
     .config-note { flex-basis: 100%; text-align: right; color: var(--rule); margin: 0; }
     .config-note a { color: var(--sort); text-underline-offset: 3px; }
+    .config .field[hidden] { display: none; }
+    .config #llmUrl { width: 280px; }
+    .test-btn {
+      background: var(--sort); color: var(--ink);
+      border: 0; padding: 8px 14px; font-size: 15px; cursor: pointer;
+    }
+    .test-btn:hover { background: var(--paper); }
+    .test-btn:disabled { opacity: .6; cursor: progress; }
+    .config-result { flex-basis: 100%; text-align: right; margin: 0; min-height: 1.2em; color: var(--paper); overflow-wrap: anywhere; }
+    .config-result.is-ok { color: var(--sort); font-weight: 600; }
+    .config-result.is-bad { color: #F4A08F; font-weight: 600; }
 
     /* Mise en page */
     main {
@@ -306,6 +317,8 @@
       .config { padding: 14px 16px; justify-content: stretch; }
       .config .field, .config input, .config select, .config #apiUrl, .config #llmKey { width: 100%; }
       .config-note { text-align: left; }
+      .config #llmUrl, .test-btn { width: 100%; }
+      .config-result { text-align: left; }
     }
     @media (prefers-reduced-motion: reduce) {
       .stamp.land, .case-head.land { animation: none; }
@@ -339,13 +352,11 @@
       <label for="llmProvider" class="label">Fournisseur</label>
       <select id="llmProvider">
         <option value="">Celui du serveur</option>
-        <option value="groq">Groq (gratuit)</option>
-        <option value="gemini">Google Gemini (gratuit)</option>
-        <option value="openrouter">OpenRouter (modèles gratuits)</option>
-        <option value="meta">Meta Muse</option>
-        <option value="github">GitHub Models</option>
-        <option value="openai">OpenAI</option>
       </select>
+    </div>
+    <div class="field" id="llmUrlField" hidden>
+      <label for="llmUrl" class="label">URL de l’API</label>
+      <input id="llmUrl" type="url" spellcheck="false" autocomplete="off" placeholder="https://…/v1" />
     </div>
     <div class="field">
       <label for="llmModel" class="label">Modèle</label>
@@ -359,6 +370,8 @@
       <label for="apiUrl" class="label">Adresse du backend</label>
       <input id="apiUrl" type="text" value="http://127.0.0.1:8000" spellcheck="false" />
     </div>
+    <button type="button" class="test-btn label" id="llmTestBtn">Tester la connexion</button>
+    <p class="config-result" id="llmTestResult" role="status" aria-live="polite"></p>
     <p class="config-note" id="llmNote">La clé reste dans ce navigateur ; le serveur FixMe s’en sert seulement pour appeler le fournisseur choisi.</p>
   </div>
 
@@ -436,7 +449,7 @@
     if (location.protocol.startsWith('http')) {
       fetch(location.origin + '/health')
         .then(r => r.ok ? r.json() : null)
-        .then(d => { if (d && d.status === 'ok') apiUrlInput.value = location.origin; })
+        .then(d => { if (d && d.status === 'ok') { apiUrlInput.value = location.origin; loadPresets(); } })
         .catch(() => {});
     }
 
@@ -452,55 +465,142 @@
     const llmModel = document.getElementById('llmModel');
     const llmKey = document.getElementById('llmKey');
     const llmNote = document.getElementById('llmNote');
-    const LLM_DEFAULTS = {
-      groq: { model: 'openai/gpt-oss-120b', keyUrl: 'https://console.groq.com/keys' },
-      gemini: { model: 'gemini-2.5-flash', keyUrl: 'https://aistudio.google.com/app/apikey' },
-      openrouter: { model: 'openrouter/free', keyUrl: 'https://openrouter.ai/keys' },
-      meta: { model: 'muse-spark-1.3', keyUrl: 'https://dev.meta.ai/' },
-      github: { model: 'openai/gpt-4o-mini', keyUrl: 'https://github.com/settings/personal-access-tokens' },
-      openai: { model: 'gpt-4o-mini', keyUrl: 'https://platform.openai.com/api-keys' }
+    const llmUrl = document.getElementById('llmUrl');
+    const llmUrlField = document.getElementById('llmUrlField');
+    const llmTestBtn = document.getElementById('llmTestBtn');
+    const llmTestResult = document.getElementById('llmTestResult');
+    // Liste de secours si le backend ne répond pas ; sinon elle vient de /llm/presets.
+    let LLM_PRESETS = {
+      groq: { label: 'Groq', model: 'openai/gpt-oss-120b', key_url: 'https://console.groq.com/keys', free: true, no_key: false },
+      gemini: { label: 'Google Gemini', model: 'gemini-2.5-flash', key_url: 'https://aistudio.google.com/app/apikey', free: true, no_key: false },
+      openrouter: { label: 'OpenRouter', model: 'openrouter/free', key_url: 'https://openrouter.ai/keys', free: true, no_key: false }
     };
     const NOTE_BASE = 'La clé reste dans ce navigateur ; le serveur FixMe s’en sert seulement pour appeler le fournisseur choisi.';
+    const backendBase = () => apiUrlInput.value.replace(/\/$/, '');
+
+    function fillProviders() {
+      const keep = llmProvider.value;
+      llmProvider.length = 1;
+      const groups = [
+        ['Gratuits avec clé', ([, p]) => p.free && !p.no_key],
+        ['Gratuits sans clé', ([, p]) => p.no_key],
+        ['Payants', ([, p]) => !p.free]
+      ];
+      for (const [title, test] of groups) {
+        const entries = Object.entries(LLM_PRESETS).filter(test);
+        if (!entries.length) continue;
+        const og = document.createElement('optgroup');
+        og.label = title;
+        for (const [id, p] of entries) og.appendChild(new Option(p.label, id));
+        llmProvider.appendChild(og);
+      }
+      const og = document.createElement('optgroup');
+      og.label = 'Autre';
+      og.appendChild(new Option('Adresse personnalisée (compatible OpenAI)', 'custom'));
+      llmProvider.appendChild(og);
+      llmProvider.value = keep;
+      if (llmProvider.value !== keep) llmProvider.value = '';
+    }
 
     function renderLlm(fromSelect) {
-      const p = llmProvider.value;
-      const preset = LLM_DEFAULTS[p];
-      llmModel.disabled = llmKey.disabled = !preset;
+      const id = llmProvider.value;
+      const preset = LLM_PRESETS[id];
+      const custom = id === 'custom';
+      llmUrlField.hidden = !custom;
+      llmModel.disabled = llmKey.disabled = !(preset || custom);
       if (fromSelect) llmModel.value = preset ? preset.model : '';
-      llmModel.placeholder = preset ? preset.model : '';
+      llmModel.placeholder = preset ? preset.model : (custom ? 'nom-du-modele' : '');
+      llmKey.placeholder = preset && preset.no_key ? 'Facultative' : 'Collez votre clé';
       llmNote.textContent = NOTE_BASE + ' ';
       if (preset) {
         const a = document.createElement('a');
-        a.href = preset.keyUrl; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = 'Obtenir une clé ' + llmProvider.selectedOptions[0].textContent.replace(/\s*\(.*\)/, '');
+        a.href = preset.key_url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = (preset.no_key ? 'Clé facultative : ' : 'Obtenir une clé ') + preset.label.replace(/\s*\(.*\)/, '');
         llmNote.appendChild(a);
       }
+      llmTestResult.textContent = '';
+      llmTestResult.className = 'config-result';
     }
     function saveLlm() {
       localStorage.setItem('fixme.llm', JSON.stringify({
-        provider: llmProvider.value, model: llmModel.value.trim(), api_key: llmKey.value.trim()
+        provider: llmProvider.value, model: llmModel.value.trim(),
+        api_key: llmKey.value.trim(), base_url: llmUrl.value.trim()
       }));
     }
     function currentLlm() {
-      if (!llmProvider.value || !llmKey.value.trim()) return null;
-      return { provider: llmProvider.value, model: llmModel.value.trim(), api_key: llmKey.value.trim() };
+      const id = llmProvider.value;
+      if (!id) return null;
+      const preset = LLM_PRESETS[id];
+      if (id !== 'custom' && !(preset && (preset.no_key || llmKey.value.trim()))) return null;
+      return { provider: id, model: llmModel.value.trim(), api_key: llmKey.value.trim(), base_url: llmUrl.value.trim() };
     }
-    try {
-      const saved = JSON.parse(localStorage.getItem('fixme.llm') || 'null');
-      if (saved && LLM_DEFAULTS[saved.provider]) {
-        llmProvider.value = saved.provider;
-        llmModel.value = saved.model || '';
-        llmKey.value = saved.api_key || '';
-      }
-    } catch (_) {}
-    renderLlm(false);
-    llmProvider.addEventListener('change', () => { renderLlm(true); saveLlm(); });
+
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('fixme.llm') || 'null'); } catch (_) {}
+    function restoreSaved() {
+      if (!saved) return;
+      llmProvider.value = saved.provider || '';
+      if (llmProvider.value !== (saved.provider || '')) return;
+      llmModel.value = saved.model || '';
+      llmKey.value = saved.api_key || '';
+      llmUrl.value = saved.base_url || '';
+    }
+    fillProviders(); restoreSaved(); renderLlm(false);
+
+    function loadPresets() {
+      fetch(backendBase() + '/llm/presets')
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (!d) return;
+          LLM_PRESETS = d;
+          fillProviders(); restoreSaved(); renderLlm(false);
+        })
+        .catch(() => {});
+    }
+    loadPresets();
+    apiUrlInput.addEventListener('change', loadPresets);
+
+    llmProvider.addEventListener('change', () => { renderLlm(true); saveLlm(); saved = JSON.parse(localStorage.getItem('fixme.llm')); });
     llmModel.addEventListener('change', () => {
       // Un lien collé ici n'est pas un nom de modèle : on remet le modèle par défaut.
-      if (/:\/\/|\s/.test(llmModel.value)) llmModel.value = (LLM_DEFAULTS[llmProvider.value] || {}).model || '';
+      if (/:\/\/|\s/.test(llmModel.value)) llmModel.value = (LLM_PRESETS[llmProvider.value] || {}).model || '';
       saveLlm();
     });
     llmKey.addEventListener('change', saveLlm);
+    llmUrl.addEventListener('change', saveLlm);
+
+    llmTestBtn.addEventListener('click', async () => {
+      saveLlm();
+      const choice = currentLlm() || { provider: llmProvider.value };
+      if (llmProvider.value && !currentLlm()) {
+        llmTestResult.className = 'config-result is-bad';
+        llmTestResult.textContent = 'Collez d’abord une clé d’API pour ce fournisseur.';
+        return;
+      }
+      llmTestBtn.disabled = true;
+      llmTestResult.className = 'config-result';
+      llmTestResult.textContent = 'Test en cours…';
+      try {
+        const res = await fetch(backendBase() + '/llm/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(choice.provider ? choice : { provider: '' })
+        });
+        const d = await res.json();
+        if (res.ok && d.ok) {
+          llmTestResult.className = 'config-result is-ok';
+          llmTestResult.textContent = `Connexion réussie · ${d.label} · ${d.ms} ms`;
+        } else {
+          llmTestResult.className = 'config-result is-bad';
+          llmTestResult.textContent = 'Échec · ' + (d.label ? d.label + ' · ' : '') + (d.error || d.detail || `HTTP ${res.status}`);
+        }
+      } catch (_) {
+        llmTestResult.className = 'config-result is-bad';
+        llmTestResult.textContent = 'Échec · le backend ne répond pas à cette adresse.';
+      } finally {
+        llmTestBtn.disabled = false;
+      }
+    });
 
     function quickSend(text) {
       userInput.value = text;
