@@ -360,7 +360,8 @@
     </div>
     <div class="field">
       <label for="llmModel" class="label">Modèle</label>
-      <input id="llmModel" type="text" spellcheck="false" autocomplete="off" />
+      <input id="llmModel" type="text" list="llmModels" spellcheck="false" autocomplete="off" />
+      <datalist id="llmModels"></datalist>
     </div>
     <div class="field">
       <label for="llmKey" class="label">Clé d’API</label>
@@ -510,6 +511,9 @@
       llmModel.disabled = llmKey.disabled = !(preset || custom);
       if (fromSelect) llmModel.value = preset ? preset.model : '';
       llmModel.placeholder = preset ? preset.model : (custom ? 'nom-du-modele' : '');
+      // Modèles proposés : on peut en choisir un dans la liste ou en taper un autre.
+      const list = document.getElementById('llmModels');
+      list.replaceChildren(...((preset && preset.models) || []).map(m => new Option(m, m)));
       llmKey.placeholder = preset && preset.no_key ? 'Facultative' : 'Collez votre clé';
       llmNote.textContent = NOTE_BASE + ' ';
       if (preset) {

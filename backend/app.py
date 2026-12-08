@@ -62,43 +62,85 @@ PROVIDER_CHAIN = [
 # Fournisseurs compatibles OpenAI qu'un visiteur peut brancher avec sa propre clé.
 # Pour ces fournisseurs, l'adresse vient de cette liste. L'option « custom » accepte
 # une adresse du visiteur, mais seulement en https vers une adresse publique (voir safe_custom_url).
-def _p(label, base_url, model, key_url, env="", free=True, no_key=False):
-    return {"label": label, "base_url": base_url, "model": model, "key_url": key_url,
-            "env": env, "free": free, "no_key": no_key}
+def _p(label, base_url, models, key_url, env="", free=True, no_key=False):
+    """Un fournisseur compatible OpenAI ; le premier modèle de la liste est celui par défaut."""
+    return {"label": label, "base_url": base_url, "model": models[0], "models": models,
+            "key_url": key_url, "env": env, "free": free, "no_key": no_key}
 
 
+# Modèles gratuits relevés en décembre 2026 (les catalogues changent souvent : si l'un
+# disparaît, le secours automatique passe au suivant de la liste).
 LLM_PRESETS = {
-    "groq": _p("Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b",
+    "groq": _p("Groq", "https://api.groq.com/openai/v1",
+               ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
                "https://console.groq.com/keys", "GROQ_API_KEY"),
     "gemini": _p("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/",
-                 "gemini-2.5-flash", "https://aistudio.google.com/app/apikey", "GEMINI_API_KEY"),
-    "openrouter": _p("OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free",
-                     "https://openrouter.ai/keys", "OPENROUTER_API_KEY"),
-    "opencode": _p("OpenCode Zen", "https://opencode.ai/zen/v1", "big-pickle",
-                   "https://opencode.ai/auth", "OPENCODE_API_KEY"),
-    "zai": _p("Z.ai (GLM)", "https://api.z.ai/api/paas/v4", "glm-4.5-flash",
-              "https://z.ai/manage-apikey/apikey-list", "ZAI_API_KEY"),
-    "zhipu": _p("Zhipu BigModel (Chine)", "https://open.bigmodel.cn/api/paas/v4", "glm-4.7-flash",
-                "https://open.bigmodel.cn/usercenter/apikeys", "ZHIPU_API_KEY"),
-    "nvidia": _p("NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b",
-                 "https://build.nvidia.com/explore/discover", "NVIDIA_API_KEY"),
-    "cohere": _p("Cohere", "https://api.cohere.ai/compatibility/v1", "command-a-03-2025",
-                 "https://dashboard.cohere.com/api-keys", "COHERE_API_KEY"),
-    "modelscope": _p("ModelScope", "https://api-inference.modelscope.cn/v1", "Qwen/Qwen3.5-27B",
-                     "https://modelscope.cn/my/myaccesstoken", "MODELSCOPE_API_KEY"),
-    "kilo": _p("Kilo Code", "https://api.kilo.ai/api/gateway",
-               "nvidia/nemotron-3-ultra-550b-a55b:free", "https://app.kilo.ai/profile", no_key=True),
-    "llm7": _p("LLM7.io", "https://api.llm7.io/v1", "gpt-oss:20b",
-               "https://token.llm7.io", no_key=True),
-    "ovh": _p("OVHcloud AI Endpoints", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", "gpt-oss-120b",
-              "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", no_key=True),
-    "meta": _p("Meta Muse", "https://api.meta.ai/v1", "muse-spark-1.3",
-               "https://dev.meta.ai/", "META_API_KEY", free=False),
-    "github": _p("GitHub Models", "https://models.github.ai/inference", "openai/gpt-4o-mini",
+                 ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash-lite",
+                  "gemma-4-31b-it"],
+                 "https://aistudio.google.com/app/apikey", "GEMINI_API_KEY"),
+    "github": _p("GitHub Models", "https://models.github.ai/inference",
+                 ["openai/gpt-4o-mini", "openai/gpt-4.1-mini", "meta/Llama-3.3-70B-Instruct",
+                  "meta/Llama-4-Scout-17B-16E-Instruct", "deepseek/DeepSeek-V3-0324",
+                  "mistral-ai/mistral-small-2503", "microsoft/Phi-4"],
                  "https://github.com/settings/personal-access-tokens"),
-    "openai": _p("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini",
+    "openrouter": _p("OpenRouter", "https://openrouter.ai/api/v1",
+                     ["openrouter/free", "nvidia/nemotron-3.5-lightning:free", "google/gemma-4-31b-it:free",
+                      "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+                     "https://openrouter.ai/keys", "OPENROUTER_API_KEY"),
+    "cohere": _p("Cohere", "https://api.cohere.ai/compatibility/v1",
+                 ["command-a-03-2025", "command-r7b-arabic-02-2025", "command-r-08-2024", "c4ai-aya-expanse-32b"],
+                 "https://dashboard.cohere.com/api-keys", "COHERE_API_KEY"),
+    "opencode": _p("OpenCode Zen", "https://opencode.ai/zen/v1",
+                   ["big-pickle", "deepseek-v4-flash-free", "mimo-v2.5-free", "nemotron-3-ultra-free"],
+                   "https://opencode.ai/auth", "OPENCODE_API_KEY"),
+    "zai": _p("Z.ai (GLM)", "https://api.z.ai/api/paas/v4", ["glm-4.5-flash", "glm-4.7-flash"],
+              "https://z.ai/manage-apikey/apikey-list", "ZAI_API_KEY"),
+    "zhipu": _p("Zhipu BigModel (Chine)", "https://open.bigmodel.cn/api/paas/v4",
+                ["glm-4.7-flash", "glm-4.5-flash"],
+                "https://open.bigmodel.cn/usercenter/apikeys", "ZHIPU_API_KEY"),
+    "nvidia": _p("NVIDIA NIM", "https://integrate.api.nvidia.com/v1", ["nvidia/nemotron-3-ultra-550b-a55b"],
+                 "https://build.nvidia.com/explore/discover", "NVIDIA_API_KEY"),
+    "modelscope": _p("ModelScope", "https://api-inference.modelscope.cn/v1",
+                     ["Qwen/Qwen3.5-27B", "Qwen/Qwen3.5-35B-A3B"],
+                     "https://modelscope.cn/my/myaccesstoken", "MODELSCOPE_API_KEY"),
+    "axforge": _p("AxForge", "https://api.axforge.ai/v1",
+                  ["qwen3.8-flash-next", "glm-5.3-flash", "qwen3.8-27b", "mimo-v2.6-flash"],
+                  "https://console.axforge.ai/", "AXFORGE_API_KEY"),
+    "runcrate": _p("Runcrate", "https://api.runcrate.ai/v1",
+                   ["deepseek-ai/DeepSeek-V4.1-Flash", "zai-org/GLM-5.3-Flash", "openai/gpt-oss-120b"],
+                   "https://www.runcrate.ai/dashboard/api-keys", "RUNCRATE_API_KEY"),
+    "gonka": _p("Gonka Broker", "https://proxy.gonkabroker.com/v1",
+                ["deepseek-ai/DeepSeek-V4-Flash-0731", "zai-org/GLM-5.3-Flash", "MiniMaxAI/MiniMax-M2.7"],
+                "https://app.gonkabroker.com/signup", "GONKA_API_KEY"),
+    "aion": _p("Aion Labs", "https://api.aionlabs.ai/v1", ["aion-labs/aion-3.0-mini", "aion-labs/aion-2.0"],
+               "https://www.aionlabs.ai/app/api-keys/", "AION_API_KEY"),
+    "kilo": _p("Kilo Code", "https://api.kilo.ai/api/gateway",
+               ["openrouter/free", "kilo-auto/free", "nvidia/nemotron-3-ultra-550b-a55b:free",
+                "nvidia/nemotron-3.5-lightning:free"],
+               "https://app.kilo.ai/profile", no_key=True),
+    "ovh": _p("OVHcloud AI Endpoints", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+              ["gpt-oss-120b", "Meta-Llama-3_3-70B-Instruct", "gpt-oss-20b", "Qwen3.8-27B"],
+              "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/", no_key=True),
+    "llm7": _p("LLM7.io", "https://api.llm7.io/v1", ["gpt-oss:20b", "mistral-Nemo-Instruct-2407"],
+               "https://token.llm7.io", no_key=True),
+    "meta": _p("Meta Muse", "https://api.meta.ai/v1", ["muse-spark-1.3", "muse-spark-1.1"],
+               "https://dev.meta.ai/", "META_API_KEY", free=False),
+    "openai": _p("OpenAI", "https://api.openai.com/v1", ["gpt-4o-mini", "gpt-4.1-mini"],
                  "https://platform.openai.com/api-keys", "OPENAI_API_KEY", free=False),
 }
+
+# Secours sans clé, essayés en dernier : le site répond même si aucune clé n'est configurée.
+# KEYLESS_FALLBACK=0 pour les désactiver.
+# (nemotron-3.5-lightning est écarté : en flux, il ne rend que son raisonnement, sans réponse.)
+KEYLESS_FALLBACK = [("kilo", "openrouter/free"), ("kilo", "kilo-auto/free"), ("ovh", "gpt-oss-120b"),
+                    ("llm7", "gpt-oss:20b")]
+
+
+def preset_provider(preset_id: str, model: str, key: str, owner: str) -> dict:
+    preset = LLM_PRESETS[preset_id]
+    return {"base_url": preset["base_url"], "model": model,
+            "label": f"{model} ({preset['label']}{owner})",
+            "api_key": key or "none", "no_auth": not key}
 
 
 def make_client(provider: dict, **kwargs) -> AsyncOpenAI:
@@ -124,22 +166,18 @@ def safe_custom_url(url: str) -> str | None:
 
 
 def server_providers() -> list[dict]:
-    """Chaîne côté serveur : GitHub Models (GITHUB_TOKEN) puis chaque clé de fournisseur définie dans l'environnement."""
+    """Chaîne côté serveur : GitHub Models (GITHUB_TOKEN), les clés de l'environnement, puis les secours sans clé."""
     chain = []
     if GITHUB_TOKEN:
         chain += [dict(p, api_key=GITHUB_TOKEN) for p in PROVIDER_CHAIN]
-    for preset in LLM_PRESETS.values():
+    for preset_id, preset in LLM_PRESETS.items():
         key = os.getenv(preset["env"], "").strip() if preset["env"] else ""
         if key:
-            chain.append(
-                {
-                    "base_url": preset["base_url"],
-                    "model": preset["model"],
-                    "label": f"{preset['model']} ({preset['label']})",
-                    "api_key": key,
-                }
-            )
+            chain += [preset_provider(preset_id, m, key, "") for m in preset["models"][:2]]
+    if os.getenv("KEYLESS_FALLBACK", "1") != "0":
+        chain += [preset_provider(pid, m, "", ", sans clé") for pid, m in KEYLESS_FALLBACK]
     return chain
+
 
 MOCK_REPAIR_REQUESTS = {
     "FX-101": {
@@ -343,10 +381,10 @@ class ChatRequest(BaseModel):
     llm: LLMChoice | None = None
 
 
-def request_provider(choice: LLMChoice | None) -> dict | None:
-    """Fournisseur apporté par le visiteur (sa clé), essayé avant la chaîne du serveur."""
+def request_providers(choice: LLMChoice | None) -> list[dict]:
+    """Modèles apportés par le visiteur : celui choisi, puis deux autres du même fournisseur en secours."""
     if not choice:
-        return None
+        return []
     key = choice.api_key.strip()
     model = choice.model.strip()
     if model and not re.fullmatch(r"[\w.:/@+-]{1,120}", model):
@@ -354,22 +392,17 @@ def request_provider(choice: LLMChoice | None) -> dict | None:
     if choice.provider == "custom":
         base_url = safe_custom_url(choice.base_url)
         if not base_url or not model:
-            return None
+            return []
         host = urlparse(base_url).hostname
-        return {"base_url": base_url, "model": model, "label": f"{model} ({host}, votre clé)",
-                "api_key": key or "none"}
+        return [{"base_url": base_url, "model": model, "label": f"{model} ({host}, votre clé)",
+                 "api_key": key or "none", "no_auth": not key}]
     preset = LLM_PRESETS.get(choice.provider)
     if not preset or (not key and not preset["no_key"]):
-        return None
-    model = model or preset["model"]
-    suffix = "votre clé" if key else "sans clé"
-    return {
-        "base_url": preset["base_url"],
-        "model": model,
-        "label": f"{model} ({preset['label']}, {suffix})",
-        "api_key": key or "none",
-        "no_auth": not key,
-    }
+        return []
+    first = model or preset["model"]
+    others = [m for m in preset["models"] if m != first][:2]
+    owner = ", votre clé" if key else ", sans clé"
+    return [preset_provider(choice.provider, m, key, owner) for m in [first] + others]
 
 
 def redact_pii_and_imei(text: str) -> tuple[str, bool]:
@@ -478,8 +511,9 @@ Règles métier :
 
 
 async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
-    own = request_provider(payload.llm)
-    providers = ([own] if own else []) + server_providers()
+    own = request_providers(payload.llm)
+    own_ids = {id(p) for p in own}
+    providers = own + server_providers()
     if not providers:
         yield f"data: {json.dumps({'token': '⚠️ Aucun modèle configuré. Ouvrez les réglages (bouton en haut à droite) et ajoutez une clé d’API : Groq et Gemini sont gratuits.'})}\n\n"
         yield "data: [DONE]\n\n"
@@ -528,7 +562,8 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
                     {"role": "user", "content": safe_msg},
                 ],
                 temperature=0.3,
-                max_tokens=550,
+                # Marge pour les modèles qui raisonnent avant d'écrire la réponse.
+                max_tokens=1200,
                 stream=True,
             )
             async for chunk in stream:
@@ -538,7 +573,7 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
                     yield f"data: {json.dumps({'token': delta})}\n\n"
             if not full_answer:
                 last_error = f"{provider['label']} : réponse vide"
-                if provider is own:
+                if id(provider) in own_ids and not own_error:
                     own_error = last_error
                 continue
             last_error = ""
@@ -549,7 +584,7 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
             # Une clé ne doit jamais revenir dans le message affiché.
             detail = detail.replace(provider["api_key"], "***")[:300]
             last_error = f"{provider['label']} → {detail}"
-            if provider is own:
+            if id(provider) in own_ids and not own_error:
                 own_error = last_error
 
     if last_error and own_error:
@@ -582,7 +617,7 @@ async def health():
 async def llm_presets():
     return {
         k: {"label": v["label"], "model": v["model"], "key_url": v["key_url"],
-            "free": v["free"], "no_key": v["no_key"]}
+            "free": v["free"], "no_key": v["no_key"], "models": v["models"]}
         for k, v in LLM_PRESETS.items()
     }
 
@@ -593,7 +628,8 @@ async def llm_test(choice: LLMChoice, request: Request):
     if not check_rate_limit(client_ip_of(request)):
         raise HTTPException(status_code=429, detail="Trop de requêtes. Réessayez dans une minute.")
     if choice.provider:
-        provider = request_provider(choice)
+        own = request_providers(choice)
+        provider = own[0] if own else None
         if not provider:
             if choice.provider == "custom":
                 why = "Adresse refusée (https vers une adresse publique uniquement) ou modèle manquant."
