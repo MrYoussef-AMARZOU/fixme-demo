@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T19:00:00Z",
+  "title": "Design System: FixMe",
+  "extensions": {
+    "colorMeta": {
+      "sort": {
+        "role": "primary",
+        "displayName": "Jaune de tri",
+        "canonical": "oklch(83.4% 0.158 89.0)",
+        "tonalRamp": [
+          "#120A00",
+          "#2F2303",
+          "#513F09",
+          "#775E12",
+          "#9E7E1C",
+          "#C8A026",
+          "#F3C332",
+          "#FFEA7C"
+        ]
+      },
+      "carbon": {
+        "role": "secondary",
+        "displayName": "Bleu carbone",
+        "canonical": "oklch(45.1% 0.142 264.7)",
+        "tonalRamp": [
+          "#020826",
+          "#0D2052",
+          "#203C82",
+          "#3B5DAB",
+          "#6481BF",
+          "#8FA5D3",
+          "#BCC9E6",
+          "#E3EFFF"
+        ]
+      },
+      "stamp": {
+        "role": "tertiary",
+        "displayName": "Vermillon tampon",
+        "canonical": "oklch(54.3% 0.180 32.0)",
+        "tonalRamp": [
+          "#1C0301",
+          "#470E05",
+          "#771D0F",
+          "#AA2E1A",
+          "#D05641",
+          "#E78774",
+          "#FAB6A8",
+          "#FFE4DC"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Encre de nuit",
+        "canonical": "oklch(26.0% 0.031 262.7)",
+        "tonalRamp": [
+          "#060B16",
+          "#1D2534",
+          "#3B4250",
+          "#5B616E",
+          "#7D838C",
+          "#A1A5AC",
+          "#C6C9CE",
+          "#ECEFF4"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Encre délavée",
+        "canonical": "oklch(43.8% 0.028 264.2)",
+        "tonalRamp": [
+          "#080B11",
+          "#20252F",
+          "#3B4250",
+          "#5A6170",
+          "#7C828F",
+          "#A1A5AE",
+          "#C6C9CF",
+          "#ECEEF3"
+        ]
+      },
+      "ink-mute": {
+        "role": "neutral",
+        "displayName": "Encre éteinte",
+        "canonical": "oklch(55.1% 0.023 264.4)",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#22252B",
+          "#3E424B",
+          "#5B616E",
+          "#7C828F",
+          "#A0A5B0",
+          "#C5C9D1",
+          "#ECEEF3"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papier bordereau",
+        "canonical": "oklch(98.5% 0.001 106.4)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A4",
+          "#C9C9C8",
+          "#EEEEED"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Fond kraft",
+        "canonical": "oklch(76.4% 0.062 77.3)"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Filet de tableau",
+        "canonical": "oklch(87.8% 0.009 258.3)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#242526",
+          "#414244",
+          "#5F6164",
+          "#808286",
+          "#A2A5AA",
+          "#C6C9CF",
+          "#EBEFF4"
+        ]
+      },
+      "best": {
+        "role": "neutral",
+        "displayName": "Surlignage devis",
+        "canonical": "oklch(95.2% 0.057 93.2)",
+        "tonalRamp": [
+          "#0D0B05",
+          "#28251C",
+          "#464234",
+          "#67614E",
+          "#8A826A",
+          "#AEA587",
+          "#D4C9A4",
+          "#FBEEC4"
+        ]
+      },
+      "on-carbon": {
+        "role": "neutral",
+        "displayName": "Blanc sur carbone",
+        "canonical": "#FFFFFF"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Le nom FixMe dans le bandeau, uniquement."
+      },
+      "headline": {
+        "displayName": "Numéro de dossier",
+        "purpose": "FX-101, FX-102 sur les bordereaux, chiffres tabulaires."
+      },
+      "title": {
+        "displayName": "Appareil",
+        "purpose": "Nom de l'appareil sur un bordereau."
+      },
+      "body": {
+        "displayName": "Texte",
+        "purpose": "Messages et réponses, réponse limitée à 72ch, arabe en Noto Sans Arabic."
+      },
+      "label": {
+        "displayName": "Libellé de guichet",
+        "purpose": "Titres de groupe, étiquettes devis, tampons, interrupteur, toujours en capitales."
+      },
+      "label-station": {
+        "displayName": "Guichet",
+        "purpose": "Les cinq étapes de la ligne de suivi."
+      },
+      "label-action": {
+        "displayName": "Action",
+        "purpose": "Le bouton Envoyer."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-land",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Pose du tampon et soulèvement du bordereau."
+      },
+      {
+        "name": "stamp-land",
+        "value": "320ms, de rotate(-6deg) scale(1.35) opacity 0 à rotate(-2deg) scale(1)",
+        "purpose": "Arrivée du tampon sur chaque réponse ; supprimée en mouvement réduit."
+      },
+      {
+        "name": "slip-lift",
+        "value": "180ms translateY(-2px)",
+        "purpose": "Survol d'un bordereau de dossier."
+      },
+      {
+        "name": "station-light",
+        "value": "200ms ease-out sur background et color",
+        "purpose": "Allumage d'un guichet de la ligne de suivi."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet",
+        "value": "1024px"
+      },
+      {
+        "name": "mobile",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton Envoyer",
+      "kind": "button",
+      "refersTo": "button-send",
+      "description": "Action principale, inversion encre/jaune, collée au champ de saisie.",
+      "html": "<button class=\"ds-btn-send\" type=\"button\">Envoyer</button>",
+      "css": ".ds-btn-send { background: var(--ink, #1C2433); color: var(--sort, #F2C230); border: 0; border-radius: 0; padding: 16px 30px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; } .ds-btn-send:hover { background: var(--carbon, #2D4FA3); color: #fff; } .ds-btn-send:focus-visible { outline: 2px solid var(--carbon, #2D4FA3); outline-offset: 2px; } .ds-btn-send:disabled { background: var(--ink-mute, #6B7280); color: var(--paper, #FAFAF9); cursor: progress; }"
+    },
+    {
+      "name": "Bouton icône",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "Carré cadré d'encre dans le bandeau, inversé au survol ou ouvert.",
+      "html": "<button class=\"ds-icon-btn\" type=\"button\" aria-label=\"Réglages\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" aria-hidden=\"true\"><path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0\"/><rect x=\"14\" y=\"4\" width=\"4\" height=\"4\"/><rect x=\"8\" y=\"10\" width=\"4\" height=\"4\"/><rect x=\"16\" y=\"16\" width=\"4\" height=\"4\"/></svg></button>",
+      "css": ".ds-icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border: 2px solid var(--ink, #1C2433); border-radius: 0; background: var(--sort, #F2C230); color: var(--ink, #1C2433); cursor: pointer; } .ds-icon-btn:hover, .ds-icon-btn[aria-expanded=\"true\"] { background: var(--ink, #1C2433); color: var(--sort, #F2C230); } .ds-icon-btn:focus-visible { outline: 2px solid var(--carbon, #2D4FA3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Champ de message",
+      "kind": "input",
+      "refersTo": "input-message",
+      "description": "Saisie pleine largeur sans bordure, sur le filet d'encre qui ferme le panneau.",
+      "html": "<form class=\"ds-form\"><input class=\"ds-input\" type=\"text\" dir=\"auto\" placeholder=\"Décrivez la panne ou donnez un numéro de dossier (FX-101)…\" /><button class=\"ds-btn-send\" type=\"button\">Envoyer</button></form>",
+      "css": ".ds-form { display: flex; border: 2px solid var(--ink, #1C2433); } .ds-input { flex: 1; min-width: 0; border: 0; border-radius: 0; background: var(--paper, #FAFAF9); color: var(--ink, #1C2433); padding: 18px 20px; font: 16px 'Noto Sans', 'Noto Sans Arabic', system-ui, sans-serif; caret-color: var(--ink, #1C2433); } .ds-input::placeholder { color: var(--ink-mute, #6B7280); } .ds-input:focus-visible { outline: 2px solid var(--carbon, #2D4FA3); outline-offset: -4px; } .ds-form .ds-btn-send { background: var(--ink, #1C2433); color: var(--sort, #F2C230); border: 0; padding: 0 30px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; } .ds-form .ds-btn-send:hover { background: var(--carbon, #2D4FA3); color: #fff; }"
+    },
+    {
+      "name": "Bandeau de tri",
+      "kind": "nav",
+      "refersTo": "top-band",
+      "description": "En-tête jaune de 64px fermé par un filet d'encre de 3px.",
+      "html": "<header class=\"ds-top\"><div class=\"ds-brand\"><span class=\"ds-brand-name\">FixMe</span><span class=\"ds-brand-sub\">Assistant réparation</span></div><label class=\"ds-switch\"><input type=\"checkbox\" checked /><span>Étapes visibles</span></label></header>",
+      "css": ".ds-top { background: var(--sort, #F2C230); color: var(--ink, #1C2433); border-bottom: 3px solid var(--ink, #1C2433); min-height: 64px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; } .ds-brand { display: flex; align-items: baseline; gap: 14px; } .ds-brand-name { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: .02em; line-height: 1; } .ds-brand-sub, .ds-switch { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; } .ds-switch { display: flex; align-items: center; gap: 8px; border: 2px solid var(--ink, #1C2433); padding: 6px 12px; cursor: pointer; } .ds-switch input { accent-color: var(--ink, #1C2433); } .ds-switch:hover { background: var(--ink, #1C2433); color: var(--sort, #F2C230); }"
+    },
+    {
+      "name": "Bordereau de dossier",
+      "kind": "card",
+      "refersTo": "slip",
+      "description": "Dossier cliquable : numéro, étiquette devis inversée, pointillé de détachement, appareil et panne.",
+      "html": "<button class=\"ds-slip\" type=\"button\"><span class=\"ds-slip-head\"><span class=\"ds-slip-no\">FX-101</span><span class=\"ds-slip-tag\">3 devis reçus</span></span><span class=\"ds-slip-body\"><span class=\"ds-slip-device\">iPhone 13 Pro</span><span class=\"ds-slip-issue\">Écran fissuré, tactile instable</span></span></button>",
+      "css": ".ds-slip { display: block; width: 100%; max-width: 400px; text-align: left; background: var(--paper, #FAFAF9); border: 2px solid var(--ink, #1C2433); border-radius: 0; color: var(--ink, #1C2433); font: 16px/1.55 'Noto Sans', system-ui, sans-serif; cursor: pointer; padding: 0; transition: transform .18s cubic-bezier(.16,1,.3,1); } .ds-slip:hover { transform: translateY(-2px); } .ds-slip:hover .ds-slip-head { background: var(--sort, #F2C230); } .ds-slip:focus-visible { outline: 2px solid var(--carbon, #2D4FA3); outline-offset: 2px; } .ds-slip-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px dashed var(--ink, #1C2433); } .ds-slip-no { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; } .ds-slip-tag { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 14px; background: var(--ink, #1C2433); color: var(--sort, #F2C230); padding: 3px 8px; } .ds-slip-body { display: block; padding: 12px 14px; } .ds-slip-device { display: block; font-weight: 600; font-size: 17px; } .ds-slip-issue { display: block; color: var(--ink-soft, #4A5262); font-size: 14px; margin-top: 2px; }"
+    },
+    {
+      "name": "Ligne de suivi",
+      "kind": "custom",
+      "refersTo": "station",
+      "description": "Cinq guichets numérotés ; le guichet qui a répondu s'inverse en encre/jaune.",
+      "html": "<ol class=\"ds-track\"><li class=\"ds-station ds-passed\"><small>01</small>Masquage</li><li class=\"ds-station ds-passed\"><small>02</small>Périmètre</li><li class=\"ds-station ds-active\"><small>03</small>Routeur</li><li class=\"ds-station\"><small>04</small>Cache</li><li class=\"ds-station\"><small>05</small>Modèle</li></ol>",
+      "css": ".ds-track { display: grid; grid-template-columns: repeat(5, 1fr); list-style: none; margin: 0; padding: 0; background: var(--paper, #FAFAF9); border: 2px solid var(--ink, #1C2433); } .ds-station { padding: 9px 12px; border-right: 1px solid var(--ink, #1C2433); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft, #4A5262); transition: background .2s ease-out, color .2s ease-out; } .ds-station:last-child { border-right: 0; } .ds-station small { display: block; font-size: 14px; letter-spacing: .14em; } .ds-station.ds-passed { color: var(--ink, #1C2433); } .ds-station.ds-active, .ds-station:hover { background: var(--ink, #1C2433); color: var(--sort, #F2C230); }"
+    },
+    {
+      "name": "Tampon de réponse",
+      "kind": "custom",
+      "refersTo": "stamp",
+      "description": "Tampon vermillon à double filet, incliné à -2°, posé sur chaque réponse.",
+      "html": "<div class=\"ds-reply\"><span class=\"ds-stamp\">Cache · 0 token</span><p>FixMe est gratuit pour demander un devis.</p></div>",
+      "css": ".ds-reply { font: 16px/1.55 'Noto Sans', system-ui, sans-serif; color: var(--ink, #1C2433); max-width: 72ch; } .ds-stamp { display: inline-block; border: 2px solid var(--stamp, #C2361F); outline: 1px solid var(--stamp, #C2361F); outline-offset: 2px; color: var(--stamp, #C2361F); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 10px; margin: 4px 0 12px 3px; transform: rotate(-2deg); transition: transform .32s cubic-bezier(.16,1,.3,1); } .ds-stamp:hover { transform: rotate(-6deg) scale(1.08); } @media (prefers-reduced-motion: reduce) { .ds-stamp { transition: none; } }"
+    },
+    {
+      "name": "Message client",
+      "kind": "custom",
+      "refersTo": "message-user",
+      "description": "Bloc bleu carbone aligné à droite, texte blanc, angles vifs.",
+      "html": "<div class=\"ds-msg-user\" dir=\"auto\">Compare mes devis pour le dossier FX-101</div>",
+      "css": ".ds-msg-user { margin-left: auto; max-width: min(62%, 560px); background: var(--carbon, #2D4FA3); color: #fff; padding: 12px 16px; border-radius: 0; font: 16px/1.55 'Noto Sans', 'Noto Sans Arabic', system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le Bureau de tri",
+    "overview": "FixMe se présente comme un bureau de tri postal. Chaque message est un colis qui passe d'un guichet à l'autre : masquage, périmètre, routeur, cache, modèle. La réponse repart avec le tampon du guichet qui l'a traitée. Le jury voit ainsi le service (diagnostic, comparaison de devis) et l'architecture (quelle étape a répondu, à quel coût) sans qu'un schéma technique soit nécessaire.\n\nLe matériau est celui du bordereau d'expédition : papier presque blanc posé sur un fond gris acier, cadres à l'encre de 2px à angles vifs, filets pointillés de détachement, numéros de dossier en capitales condensées et chiffres tabulaires. Le jaune de tri signale ce qui est en cours de traitement, l'encre porte la structure, le bleu carbone est la voix du client et le vermillon sert à marquer. La densité est celle d'un poste de travail lisible à distance : texte courant à 15px, libellés condensés espacés, une grille de 380px | reste.\n\nLa direction refuse le chat SaaS bleu sur cartes blanches arrondies. Le rendu reste plat : aucun arrondi, aucune ombre. La profondeur vient uniquement des cadres d'encre et des inversions encre/jaune.",
+    "keyCharacteristics": [
+      "Bandeau jaune de tri de 64px fermé par un filet d'encre de 3px.",
+      "Cadres d'encre de 2px, angles vifs partout, pointillés de 1px pour les détachements.",
+      "Ligne de suivi à cinq guichets numérotés ; le guichet actif s'inverse en encre/jaune.",
+      "Tampon vermillon à double filet, incliné à -2°, qui se pose sur chaque réponse.",
+      "Capitales condensées espacées pour les libellés et les numéros ; Noto Sans (et Noto Sans Arabic) pour le texte."
+    ],
+    "rules": [
+      {
+        "name": "The Ink Frame Rule",
+        "body": "Toute surface papier est tenue par un cadre d'encre de 2px. Pas de surface flottante sans cadre, pas de bordure grise de remplacement.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stamp Marks Rule",
+        "body": "Le vermillon marque (tampon, erreur, puce, curseur) et ne sert jamais de fond ni de couleur d'action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Inversion Rule",
+        "body": "L'état actif ou principal s'exprime par l'inversion encre/jaune (fond encre, texte jaune), jamais par une nouvelle couleur.",
+        "section": "colors"
+      },
+      {
+        "name": "The Counter Voice Rule",
+        "body": "Le condensé capital est réservé à ce que dit le bureau (numéros, étapes, tampons, libellés) ; une phrase de conversation ne passe jamais en capitales.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Les numéros de dossier et les cellules de devis utilisent des chiffres tabulaires, pour que les colonnes de prix s'alignent.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Desk Rule",
+        "body": "Aucune ombre, aucun flou. Un élément se distingue par son cadre, son inversion ou son tampon.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** tenir chaque surface papier par un cadre d'encre de 2px à angles vifs (0px).",
+      "**Do** exprimer l'état actif ou l'action principale par l'inversion encre/jaune de tri.",
+      "**Do** réserver le vermillon au marquage : tampon, erreur, puce, curseur.",
+      "**Do** composer numéros, étapes, tampons et libellés en Barlow Condensed capital espacé, et le texte de conversation en Noto Sans / Noto Sans Arabic.",
+      "**Do** utiliser des chiffres tabulaires pour les numéros de dossier et les prix.",
+      "**Do** laisser le sens de lecture s'adapter (`dir=\"auto\"`) pour tout texte saisi ou généré.",
+      "**Do** couper le tampon et les transitions quand l'utilisateur demande moins de mouvement."
+    ],
+    "donts": [
+      "**Don't** arrondir un angle ni poser une ombre portée.",
+      "**Don't** utiliser le vermillon comme fond ou comme couleur de bouton.",
+      "**Don't** revenir au chat SaaS bleu sur cartes blanches arrondies (refus de la direction).",
+      "**Don't** mettre une phrase de conversation en capitales condensées."
+    ]
+  }
+}
