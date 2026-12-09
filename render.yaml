@@ -10,3 +10,8 @@ services:
     envVars:
       - key: GITHUB_TOKEN
         sync: false
+      # Recherche vectorielle (optionnelle) : base PostgreSQL + pgvector et clé d'embeddings.
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

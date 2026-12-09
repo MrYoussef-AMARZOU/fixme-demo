@@ -1,5 +1,6 @@
 import os
 import re
+import asyncio
 import json
 import time
 import unicodedata
@@ -25,7 +26,22 @@ if env_path.exists():
             k, v = line.split("=", 1)
             os.environ[k.strip()] = v.strip().strip('"').strip("'")
 
+from rag import Rag  # après le chargement de .env : lit DATABASE_URL et les clés d'embeddings
+from prices import PriceBook
+
+PRICES = PriceBook()
+
 app = FastAPI(title="FixMe AI Assistant")
+RAG = Rag()
+_background: set = set()
+
+
+@app.on_event("startup")
+async def start_vector_search() -> None:
+    # Indexation en tâche de fond : le site répond tout de suite, pgvector prend le relais une fois prêt.
+    task = asyncio.create_task(RAG.start(KNOWN_ISSUES))
+    _background.add(task)
+    task.add_done_callback(_background.discard)
 
 app.add_middleware(
     CORSMiddleware,
@@ -485,7 +501,17 @@ def search_semantic_cache(query: str, threshold: float = 0.85) -> str | None:
     return None
 
 
-def build_system_prompt(user_message: str) -> str:
+async def known_issues_for(message: str, qvec: list[float] | None) -> list[dict]:
+    """pgvector (sens de la phrase) si disponible, sinon mots-clés."""
+    if qvec is not None:
+        brand, device_type = detect_device(normalize(message))
+        found = await RAG.search_issues(qvec, brand, device_type, GENERIC_BRANDS)
+        if found is not None:
+            return found
+    return find_known_issues(message)
+
+
+def build_system_prompt(user_message: str, known: list[dict]) -> str:
     match = re.search(r"FX-\d{3}", user_message.upper())
     db_context = ""
     if match:
@@ -495,19 +521,22 @@ def build_system_prompt(user_message: str) -> str:
         else:
             db_context = f"\n[DOSSIER {req_id}]: Dossier introuvable. Précise que les dossiers de démonstration actifs sont FX-101 et FX-102."
 
-    known = find_known_issues(user_message)
     issues_context = format_known_issues(known) if known else ""
+
+    norm = normalize(user_message)
+    prices = PRICES.find(user_message, detect_components(norm), detect_device(norm)[1])
+    prices_context = PRICES.format(prices) if prices else ""
 
     return f"""Tu es l'assistant support et diagnostic de **FixMe**, la plateforme qui met en relation des particuliers ayant un appareil électronique en panne avec des réparateurs vérifiés à proximité.
 Adopte un ton clair, concis, rassurant et professionnel (listes courtes, pas de blabla).
 Règles métier :
 1. Diagnostic & Photos : Identifie la panne probable (écran, batterie, port de charge, carte mère) et liste 2 ou 3 photos précises à prendre pour les techniciens.
-2. Tarifs : Ne donne JAMAIS un prix ferme inventé. Explique que les techniciens FixMe envoient leurs devis estimatifs gratuitement après réception des photos.
+2. Tarifs : Ne donne JAMAIS un prix inventé. Si des prix observés au Maroc sont fournis ci-dessous, cite 2 à 4 lignes pertinentes (boutique, ville, montant en MAD, et précise « pièce seule » ou « à partir de » quand c'est indiqué) comme ordre de grandeur, jamais comme un devis FixMe. Sinon, ne donne aucun chiffre. Dans tous les cas, rappelle que les techniciens FixMe envoient leurs devis gratuitement après réception des photos.
 3. Comparaison de devis : Si un dossier est fourni ci-dessous, présente un comparatif structuré (prix, délai, note, garantie, distance) et recommande l'option la plus adaptée selon le besoin du client. Dans le tableau, mets en gras uniquement le nom du réparateur recommandé, et écris les valeurs chiffrées avec leur unité (ex. 450 MAD, 24 h, 6 mois, 4,8/5).
 4. Sécurité batterie : Si le client signale une batterie gonflée, de la fumée ou une forte surchauffe, demande-lui immédiatement d'éteindre l'appareil, de ne plus le charger et de le confier rapidement à un atelier.
 5. Escalade humaine : En cas de litige après réparation ou d'insatisfaction, propose le transfert vers un conseiller humain FixMe.
 6. Pannes fréquentes : Si une liste de pannes connues est fournie ci-dessous, appuie ton diagnostic sur les 1 à 3 plus proches du symptôme décrit (traduis-les en français) et présente-les comme des pannes fréquemment signalées pour ce type d'appareil, pas comme une certitude. N'invente aucune autre statistique ni source.
-{db_context}{issues_context}"""
+{db_context}{issues_context}{prices_context}"""
 
 
 async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
@@ -538,15 +567,22 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
         return
 
     has_dynamic_id = bool(re.search(r"FX-\d{3}", safe_msg.upper()))
+    # Un seul embedding par question : il sert au cache et à la recherche de pannes.
+    qvec = await RAG.query_vector(safe_msg)
     if not has_dynamic_id:
-        cached = search_semantic_cache(safe_msg)
+        if qvec is not None:
+            cached = await RAG.cache_lookup(qvec)
+            cache_label = '⚡ Cache Sémantique pgvector (0 token)'
+        else:
+            cached = search_semantic_cache(safe_msg)
+            cache_label = '⚡ Cache Sémantique Hit (0 token)'
         if cached:
-            yield f"data: {json.dumps({'meta': '⚡ Cache Sémantique Hit (0 token)'})}\n\n"
+            yield f"data: {json.dumps({'meta': cache_label})}\n\n"
             yield f"data: {json.dumps({'token': cached})}\n\n"
             yield "data: [DONE]\n\n"
             return
 
-    system_prompt = build_system_prompt(safe_msg)
+    system_prompt = build_system_prompt(safe_msg, await known_issues_for(safe_msg, qvec))
     full_answer = ""
     last_error = ""
     own_error = ""
@@ -592,6 +628,8 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
         last_error = own_error
     if last_error:
         yield f"data: {json.dumps({'token': f'⚠️ Aucun modèle n’a répondu. Dernière erreur : `{last_error}`'})}\n\n"
+    elif full_answer and not has_dynamic_id and qvec is not None:
+        await RAG.cache_store(safe_msg, full_answer, qvec)
     elif full_answer and not has_dynamic_id and len(SEMANTIC_CACHE) < 100:
         SEMANTIC_CACHE.append(
             {"query": safe_msg.lower().strip(), "response": full_answer}
@@ -606,6 +644,7 @@ async def health():
         "status": "ok",
         "token_configured": bool(server_providers()),
         "models": [p["model"] for p in server_providers()],
+        "vector_search": RAG.status(),
         "presets": {
             k: {"label": v["label"], "model": v["model"], "key_url": v["key_url"]}
             for k, v in LLM_PRESETS.items()
