@@ -361,8 +361,36 @@ DEVICE_PATTERNS = [
 GENERIC_BRANDS = {"phone", "android", "generic"}
 
 
+# Marques, modèles et pièces écrits en lettres arabes -> mots latins de la base (ajoutés, l'arabe reste).
+ARABIC_ALIASES = [
+    (r"ريدمي|ردمي|ريد مي", "redmi"), (r"شاومي|شياومي|شاوميي", "xiaomi"), (r"بوكو", "poco"),
+    (r"سامسونج|سامسونغ|سامسونك|سامسونڭ|سامسنج|سمسونج", "samsung"), (r"جالاكسي|غالاكسي|كالاكسي", "galaxy"),
+    (r"ايفون|آيفون|أيفون|ايفن|اي فون", "iphone"), (r"ايباد|آيباد", "ipad"), (r"ماك ?بوك", "macbook"),
+    (r"اوبو|أوبو|اوپو", "oppo"), (r"هواوي", "huawei"), (r"انفينكس|إنفينكس", "infinix"), (r"تكنو", "tecno"),
+    (r"ريلمي", "realme"), (r"هونر|هونور", "honor"),
+    (r"نوت", "note"), (r"برو", "pro"), (r"بلس", "plus"), (r"ماكس", "max"), (r"الترا|ألترا", "ultra"),
+    (r"ميني", "mini"), (r"لايت", "lite"),
+    (r"فيشور|الفيشة|فيشة|كونيكتور|كونكتور|منفذ الشحن|بور الشحن|بلاصة الشارجور|الشارجور", "connecteur charge"),
+    (r"ايكران|إيكران|الإيكران|الايكران|شاشة|الشاشة", "ecran"), (r"باطري|الباطري|بطارية|البطارية|باتري", "batterie"),
+    (r"كاميرا|الكاميرا", "camera"), (r"بوطون|البوطون|الزر", "bouton"), (r"زاج|الزاج|الجاج", "vitre"),
+]
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
+def latinize(text: str) -> str:
+    """Ajoute les équivalents latins des noms arabes (« ريدمي نوت 13 » -> « … redmi note 13 »)."""
+    text = text.translate(ARABIC_DIGITS)
+    if not re.search(r"[؀-ۿ]", text):
+        return text
+    words = text
+    for pattern, latin in ARABIC_ALIASES:
+        words = re.sub(pattern, f" {latin} ", words)
+    latin_part = re.sub(r"[؀-ۿ]+", " ", words)
+    return f"{text} {' '.join(latin_part.split())}"
+
+
 def normalize(text: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", text.lower())
+    decomposed = unicodedata.normalize("NFKD", latinize(text).lower())
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
@@ -583,6 +611,17 @@ FIXED_REPLIES = {
 }
 
 
+LANG_INSTRUCTION = {
+    "ar": "Langue imposée : l'utilisateur écrit en arabe. Réponds ENTIÈREMENT en darija marocaine écrite en "
+          "lettres arabes (pas de phrases en français ni en lettres latines). Seuls les noms de modèles, de "
+          "boutiques et les montants (MAD) restent tels quels.",
+    "darija": "Langue imposée : l'utilisateur écrit la darija en lettres latines. Réponds ENTIÈREMENT en darija "
+              "marocaine en lettres latines (style « bch7al », « 3andek »), sans basculer en français ni en arabe.",
+    "en": "Required language: the user writes in English. Answer ENTIRELY in English.",
+    "fr": "Langue imposée : réponds entièrement en français.",
+}
+
+
 def fixed_reply(kind: str, message: str) -> str:
     return FIXED_REPLIES[kind][detect_lang(message)]
 
@@ -649,7 +688,7 @@ def build_system_prompt(user_message: str, known: list[dict]) -> str:
     issues_context = format_known_issues(known) if known else ""
 
     norm = normalize(user_message)
-    prices = PRICES.find(user_message, detect_components(norm), detect_device(norm)[1])
+    prices = PRICES.find(latinize(user_message), detect_components(norm), detect_device(norm)[1])
     prices_context = PRICES.format(prices) if prices else ""
 
     return f"""Tu es l'assistant support et diagnostic de **FixMe**, la plateforme qui met en relation des particuliers ayant un appareil électronique en panne avec des réparateurs vérifiés à proximité.
@@ -744,8 +783,13 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
                           "(fissure, zone noire, oxydation, gonflement, port abîmé…), sans certitude excessive. "
                           "Si la photo ne montre pas un appareil électronique, dis-le simplement et demande une photo "
                           "de l'appareil. Ne lis ni ne recopie aucun numéro visible (IMEI, numéro de série).")
-    user_content = safe_msg if not images else (
-        [{"type": "text", "text": safe_msg}] + [{"type": "image_url", "image_url": {"url": img}} for img in images])
+    # La langue est décidée ici, pas laissée au modèle : rappelée en fin de prompt et à côté de la question,
+    # là où les petits modèles gratuits la respectent le mieux.
+    lang_rule = LANG_INSTRUCTION[detect_lang(safe_msg)]
+    system_prompt += "\n\n" + lang_rule
+    user_text = f"{safe_msg}\n\n({lang_rule})"
+    user_content = user_text if not images else (
+        [{"type": "text", "text": user_text}] + [{"type": "image_url", "image_url": {"url": img}} for img in images])
     full_answer = ""
     last_error = ""
     own_error = ""
@@ -763,8 +807,9 @@ async def stream_response(payload: ChatRequest) -> AsyncGenerator[str, None]:
                     {"role": "user", "content": user_content},
                 ],
                 temperature=0.3,
-                # Marge pour les modèles qui raisonnent avant d'écrire la réponse.
-                max_tokens=1200,
+                # Marge pour les modèles qui raisonnent avant d'écrire la réponse : en arabe, kilo-auto/free
+                # épuisait 1200 tokens rien qu'à réfléchir et ne rendait aucune réponse.
+                max_tokens=2500,
                 stream=True,
                 extra_body=provider.get("extra_body"),
             )
