@@ -291,7 +291,7 @@ SCOPE = Scope([f"{row['model']} {row['component']} {row['symptom']}" for row in 
 COMPONENT_KEYWORDS = {
     "charging": [r"شارجور|كيشارجي|الشحن|charjour", r"\bcharg\w*", r"\bconnecteur\w*",r"\brecharg\w*", r"\busb", r"\blightning\b", r"\bcharj\w*", r"شحن"],
     "battery": [r"\bdrain\w*", r"\bswollen\b", r"باطري|الباطري|بطارية", r"\bbatter\w*", r"\bbatri\w*", r"\bautonomie\b", r"\bse vide\b", r"\bgonfl\w*", r"بطارية"],
-    "display": [r"\bscreen\w*", r"\bdisplay\b", r"\bikran\b", r"ايكران|إيكران|الشاشة|الإيكران", r"\becran\b", r"\baffichage\b", r"\blignes?\b", r"\bretro-?eclairage\b", r"شاشة"],
+    "display": [r"\baffich\w*", r"\bl?a?ff?ich(o|ou)r\b", r"\bscreen\w*", r"\bdisplay\b", r"\bikran\b", r"ايكران|إيكران|الشاشة|الإيكران", r"\becran\b", r"\baffichage\b", r"\blignes?\b", r"\bretro-?eclairage\b", r"شاشة"],
     "touch": [r"\btouch ?screen\b", r"\bunresponsive\b", r"التاتش", r"\btactile\b", r"\bne repond\w*", r"\bghost\b"],
     "power": [r"\bturn(s|ing)? on\b", r"\bpower\w*", r"\bboot\w*", r"\bdead\b", r"\bmayt3al9ch\b", r"ما كيشعلش|ماكيشعلش|ما كيتشعلش", r"\ballum\w*", r"\bdemarr\w*", r"\bs'?eteint\b", r"\bmort\b"],
     "thermal": [r"\boverheat\w*", r"\bhot\b", r"\bsokhon\w*", r"\bchauff\w*", r"\bsurchauff\w*", r"\bchaud\b", r"\bventilateur\w*", r"\bpate thermique\b", r"حرارة|سخون"],
@@ -370,8 +370,8 @@ ARABIC_ALIASES = [
     (r"ريلمي", "realme"), (r"هونر|هونور", "honor"),
     (r"نوت", "note"), (r"برو", "pro"), (r"بلس", "plus"), (r"ماكس", "max"), (r"الترا|ألترا", "ultra"),
     (r"ميني", "mini"), (r"لايت", "lite"),
-    (r"فيشور|الفيشة|فيشة|كونيكتور|كونكتور|منفذ الشحن|بور الشحن|بلاصة الشارجور|الشارجور", "connecteur charge"),
-    (r"ايكران|إيكران|الإيكران|الايكران|شاشة|الشاشة", "ecran"), (r"باطري|الباطري|بطارية|البطارية|باتري", "batterie"),
+    (r"الفيشة|فيشة|كونيكتور|كونكتور|منفذ الشحن|بور الشحن|بلاصة الشارجور|الشارجور", "connecteur charge"),
+    (r"لا ?فيشور|لافيشور|الافيشور|افيشور|فيشور|ايكران|إيكران|الإيكران|الايكران|شاشة|الشاشة", "ecran afficheur"), (r"باطري|الباطري|بطارية|البطارية|باتري", "batterie"),
     (r"كاميرا|الكاميرا", "camera"), (r"بوطون|البوطون|الزر", "bouton"), (r"زاج|الزاج|الجاج", "vitre"),
 ]
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
