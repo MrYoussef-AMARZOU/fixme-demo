@@ -281,6 +281,30 @@
     }
     #userInput::placeholder { color: var(--ink-mute); }
     #userInput:focus-visible { outline: 2px solid var(--carbon); outline-offset: -4px; }
+    .attach {
+      width: 60px; flex: none;
+      background: var(--paper); color: var(--ink);
+      border: 0; border-right: 2px solid var(--ink);
+      font: 700 30px/1 var(--label);
+      cursor: pointer;
+    }
+    .attach:hover { background: var(--sort); }
+    .attach:focus-visible { outline: 2px solid var(--carbon); outline-offset: -4px; }
+    #attachTray { display: flex; gap: 10px; padding: 10px 14px; border-top: 2px solid var(--ink); background: var(--paper); }
+    #attachTray:empty { display: none; }
+    .thumb { position: relative; width: 72px; height: 72px; border: 2px solid var(--ink); background: var(--rule); }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb button {
+      position: absolute; top: -10px; right: -10px;
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
+      font: 700 14px/1 var(--text); cursor: pointer;
+    }
+    .thumb button:hover { background: var(--stamp); color: #fff; }
+    .msg-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .msg-photos img { width: 96px; height: 96px; object-fit: cover; border: 2px solid #fff; display: block; }
+    .msg-photos:only-child { margin-bottom: 0; }
+    #chatPanel.dropping { outline: 3px dashed var(--carbon); outline-offset: -6px; }
     .send {
       background: var(--ink); color: var(--sort);
       border: 0; padding: 0 30px;
@@ -426,10 +450,14 @@
         </div>
       </div>
 
+      <div id="attachTray" aria-live="polite"></div>
       <form id="chatForm">
-        <input id="userInput" type="text" required dir="auto" autocomplete="off"
+        <button type="button" class="attach" id="attachBtn" aria-label="Joindre une photo de l'appareil"
+          title="Joindre une photo (ou collez une capture avec Ctrl+V)">+</button>
+        <input id="fileInput" type="file" accept="image/*" multiple hidden />
+        <input id="userInput" type="text" dir="auto" autocomplete="off"
           aria-label="Votre message"
-          placeholder="Décrivez la panne ou donnez un numéro de dossier (FX-101)…" />
+          placeholder="Décrivez la panne, collez une photo, ou donnez un dossier (FX-101)…" />
         <button type="submit" class="send" id="sendBtn">Envoyer</button>
       </form>
     </section>
@@ -606,6 +634,79 @@
       }
     });
 
+    // ---------- Photos : bouton +, collage (Ctrl+V) et glisser-déposer ----------
+    const MAX_PHOTOS = 3;
+    const attachBtn = document.getElementById('attachBtn');
+    const fileInput = document.getElementById('fileInput');
+    const attachTray = document.getElementById('attachTray');
+    let attachments = [];
+
+    // Réduit la photo dans le navigateur (1280 px, JPEG) : l'envoi reste léger, même depuis un téléphone.
+    function shrinkImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image illisible')); };
+        img.src = url;
+      });
+    }
+
+    function renderTray() {
+      attachTray.innerHTML = '';
+      attachments.forEach((src, i) => {
+        const box = document.createElement('div');
+        box.className = 'thumb';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = 'Photo jointe ' + (i + 1);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '×';
+        del.setAttribute('aria-label', 'Retirer la photo ' + (i + 1));
+        del.onclick = () => { attachments.splice(i, 1); renderTray(); userInput.focus(); };
+        box.append(img, del);
+        attachTray.appendChild(box);
+      });
+      attachBtn.disabled = attachments.length >= MAX_PHOTOS;
+    }
+
+    async function addFiles(files) {
+      for (const file of files) {
+        if (!file.type.startsWith('image/') || attachments.length >= MAX_PHOTOS) continue;
+        try { attachments.push(await shrinkImage(file)); } catch (_) {}
+      }
+      renderTray();
+    }
+
+    attachBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+    document.addEventListener('paste', (e) => {
+      const files = [...(e.clipboardData?.items || [])]
+        .filter(it => it.kind === 'file' && it.type.startsWith('image/'))
+        .map(it => it.getAsFile());
+      if (files.length) { e.preventDefault(); addFiles(files); }
+    });
+    chatPanel.addEventListener('dragover', (e) => {
+      if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); chatPanel.classList.add('dropping'); }
+    });
+    chatPanel.addEventListener('dragleave', (e) => {
+      if (!chatPanel.contains(e.relatedTarget)) chatPanel.classList.remove('dropping');
+    });
+    chatPanel.addEventListener('drop', (e) => {
+      e.preventDefault();
+      chatPanel.classList.remove('dropping');
+      addFiles(e.dataTransfer.files);
+    });
+
     function quickSend(text) {
       userInput.value = text;
       chatForm.requestSubmit();
@@ -715,11 +816,22 @@
 
     function scrollDown() { chatBox.scrollTop = chatBox.scrollHeight; }
 
-    function appendUser(text) {
+    function appendUser(text, photos = []) {
       const el = document.createElement('div');
       el.className = 'msg-user';
       el.dir = 'auto';
-      el.textContent = text;
+      if (photos.length) {
+        const row = document.createElement('div');
+        row.className = 'msg-photos';
+        photos.forEach((src, i) => {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Photo envoyée ' + (i + 1);
+          row.appendChild(img);
+        });
+        el.appendChild(row);
+      }
+      if (text) el.appendChild(document.createTextNode(text));
       chatBox.appendChild(el);
       scrollDown();
     }
@@ -788,11 +900,14 @@
     chatForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const message = userInput.value.trim();
-      if (!message || sendBtn.disabled) return;
+      const photos = attachments.slice();
+      if ((!message && !photos.length) || sendBtn.disabled) return;
 
       setCase(message);
-      appendUser(message);
+      appendUser(message, photos);
       userInput.value = '';
+      attachments = [];
+      renderTray();
       sendBtn.disabled = true;
       resetTrack();
 
@@ -805,7 +920,7 @@
         const res = await fetch(`${base}/chat/stream`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message, llm: currentLlm() })
+          body: JSON.stringify({ message, images: photos, llm: currentLlm() })
         });
 
         if (!res.ok) {
@@ -835,7 +950,20 @@
             const data = line.slice(6).trim();
             if (data === '[DONE]') { finished = true; break; }
             const parsed = JSON.parse(data);
-            if (parsed.meta) setStamp(ui, parsed.meta);
+            if (parsed.meta) {
+              setStamp(ui, parsed.meta);
+              // Nouveau modèle (secours) : on repart de zéro tant qu'il n'a rien écrit.
+              if (!rawMarkdown) ui.body.innerHTML = '<span class="pending">Envoi au modèle…</span>';
+            }
+            if (parsed.status === 'thinking' && !rawMarkdown) {
+              const t0 = Date.now();
+              ui.body.innerHTML = '<span class="pending">Le modèle réfléchit… <span class="secs">0 s</span></span>';
+              const secs = ui.body.querySelector('.secs');
+              const tick = setInterval(() => {
+                if (!secs.isConnected) return clearInterval(tick);
+                secs.textContent = Math.round((Date.now() - t0) / 1000) + ' s';
+              }, 1000);
+            }
             if (parsed.token) {
               rawMarkdown += parsed.token;
               ui.body.innerHTML = marked.parse(rawMarkdown);

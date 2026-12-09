@@ -71,6 +71,24 @@ CREATE INDEX IF NOT EXISTS answer_cache_embedding_idx
 """
 
 
+def embed_configs() -> list[dict]:
+    """Toutes les sources d'embeddings disponibles, dans l'ordre de préférence."""
+    out = []
+    base_url = os.getenv("EMBED_BASE_URL", "").strip()
+    model = os.getenv("EMBED_MODEL", "").strip()
+    if base_url and model:
+        out.append({"base_url": base_url, "model": model, "api_key": os.getenv("EMBED_API_KEY", "").strip() or "none"})
+    gemini = os.getenv("GEMINI_API_KEY", "").strip()
+    if gemini:
+        out.append({"base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+                    "model": "gemini-embedding-001", "api_key": gemini})
+    github = os.getenv("GITHUB_TOKEN", "").strip()
+    if github:
+        out.append({"base_url": "https://models.github.ai/inference",
+                    "model": "openai/text-embedding-3-small", "api_key": github})
+    return out
+
+
 def embed_config() -> dict | None:
     base_url = os.getenv("EMBED_BASE_URL", "").strip()
     model = os.getenv("EMBED_MODEL", "").strip()
