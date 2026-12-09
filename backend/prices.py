@@ -11,6 +11,8 @@ from collections import defaultdict
 from pathlib import Path
 
 PRICES_PATH = Path(__file__).parent / "data" / "repair_prices.jsonl"
+# Corrections relevées à la main sur les pages des boutiques (non écrasées par import_prices.py).
+MANUAL_PATH = Path(__file__).parent / "data" / "repair_prices_manual.jsonl"
 
 # Composants détectés par app.py -> composants du relevé de prix.
 PRICE_COMPONENTS = {
@@ -76,6 +78,8 @@ def normalize(text: str) -> str:
 def row_brand(brand: str) -> str | None:
     """Marque d'une ligne ; None quand la ligne couvre plusieurs marques (« all », « iPhone/Samsung »…)."""
     low = brand.lower()
+    if low.startswith("android"):
+        return "android"  # toutes marques sauf Apple
     named = {b for pattern, b in BRAND_PATTERNS if re.search(pattern, low)}
     return named.pop() if len(named) == 1 else None
 
@@ -106,13 +110,15 @@ def nature(row: dict) -> str:
 
 def is_from(row: dict) -> bool:
     kind = (row.get("price_type") or "") + " " + (row.get("price_includes") or "")
-    return "from" in kind or row.get("price_max_mad") is None
+    return "from" in kind or (row.get("price_max_mad") is None and row.get("price_type") != "fixed")
 
 
 class PriceBook:
-    def __init__(self, path: Path = PRICES_PATH) -> None:
+    def __init__(self, paths: tuple[Path, ...] = (PRICES_PATH, MANUAL_PATH)) -> None:
         self.rows: list[dict] = []
-        if path.exists():
+        for path in paths:
+            if not path.exists():
+                continue
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     row = json.loads(line)
@@ -132,6 +138,8 @@ class PriceBook:
 
     def find(self, message: str, components: set[str], device_type: str | None, limit: int = 8) -> list[dict]:
         norm = normalize(message)
+        # « Samsung A54 » / « Samsung S23 » -> nom du relevé « Galaxy A54 ».
+        norm = re.sub(r"\bsamsung (?!galaxy)(?=[a-z]\d)", "galaxy ", norm)
         wanted = set().union(*(PRICE_COMPONENTS.get(c, set()) for c in components)) if components else set()
         wanted |= {comp for comp, pat in EXTRA_PATTERNS.items() if re.search(pat, norm)}
         models = self._models_in(norm)
@@ -146,7 +154,7 @@ class PriceBook:
                 continue
             if device_type and row["device_type"] != device_type:
                 continue
-            if brand and row["_brand"] not in (brand, None):
+            if brand and row["_brand"] not in (brand, None) and not (row["_brand"] == "android" and brand != "apple"):
                 continue
             if row["_model"] and row["_model"] in models:
                 exact.append(row)
@@ -189,10 +197,11 @@ class PriceBook:
             "price": price,
             "nature": nature(first),
             "source_url": first.get("source_url"),
+            "note": first.get("note") if exact else None,
         }
 
     def format(self, entries: list[dict]) -> str:
         lines = [f"- {e['shop']} ({e['city']}) · {e['label']} · {e['component']} : {e['price']} · {e['nature']}"
-                 for e in entries]
+                 + (f" ({e['note']})" if e.get('note') else "") for e in entries]
         return (f"\n[PRIX OBSERVÉS AU MAROC (MAD, relevé public de boutiques du {self.date}, indicatifs, pas un devis)]:\n"
                 + "\n".join(lines))
